@@ -1,0 +1,17 @@
+{
+  "name": "photolab",
+  "version": "1.0.0",
+  "description": "",
+  "main": "tailwind.config.js",
+  "scripts": {
+    "build:css": "tailwindcss -i ./assets/css/admin-input.css -o ./assets/css/admin.css --minify",
+    "watch:css": "tailwindcss -i ./assets/css/admin-input.css -o ./assets/css/admin.css --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
+}
