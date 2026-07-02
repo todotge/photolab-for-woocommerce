@@ -247,25 +247,37 @@ class Cleanup_Scheduler {
 
 		// ------------------------------------------------------------------
 		// 1. Query expired, still-published photos (batched).
-		//    Skips photos whose album is currently uploading or deleting (RC-6).
+		//    Skips photos whose album is currently uploading/watermarking/
+		//    deleting (RC-6). Joins on album_id (v2.0.0 FK) with a fallback to
+		//    album_name for legacy rows where album_id is still NULL. Albums
+		//    left in 'idle' OR 'aborted' are eligible — 'aborted' is a terminal
+		//    state with no active writer on the photo rows, so a stuck-then-
+		//    aborted album no longer blocks its expired photos from cleanup.
 		// ------------------------------------------------------------------
 		$table        = $wpdb->prefix . 'Photolab_photos';
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
+		// expiration_date is written in UTC (see Upload_Controller::start_inner()).
+		// Compare against a PHP-supplied UTC timestamp rather than MySQL NOW(),
+		// which reflects the DB server's own timezone and is not guaranteed UTC.
+		$now_utc = current_time( 'mysql', true );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$photos = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT p.id, p.album_name, p.photo_name, p.wc_product_id, p.attachment_id, p.watermark_url
+				"SELECT p.id, p.album_id, p.album_name, p.photo_name, p.wc_product_id, p.attachment_id, p.watermark_url
 				 FROM `{$table}` p
 				 WHERE p.expiration_date IS NOT NULL
-				   AND p.expiration_date < NOW()
+				   AND p.expiration_date < %s
 				   AND p.published = 1
 				   AND EXISTS (
 				       SELECT 1 FROM `{$albums_table}` a
-				       WHERE a.album_name = p.album_name
-				         AND a.status = 'idle'
+				       WHERE ( ( p.album_id IS NOT NULL AND a.id = p.album_id )
+				               OR ( p.album_id IS NULL AND a.album_name = p.album_name ) )
+				         AND a.status IN ( 'idle', 'aborted' )
 				   )
 				 LIMIT %d",
+				$now_utc,
 				self::BATCH_SIZE
 			)
 		);
@@ -348,6 +360,7 @@ class Cleanup_Scheduler {
 		$product_id    = (int) $photo->wc_product_id;
 		$attachment_id = (int) $photo->attachment_id;
 		$album_name    = $photo->album_name;
+		$album_id      = isset( $photo->album_id ) ? (int) $photo->album_id : 0;
 
 		Logger::info(
 			sprintf(
@@ -417,7 +430,7 @@ class Cleanup_Scheduler {
 		);
 
 		// -- Step E: If album now empty → delete term, directories, album row. --
-		$this->maybe_delete_album( $album_name, $context );
+		$this->maybe_delete_album( $album_id, $album_name, $context );
 	}
 
 	/**
@@ -426,23 +439,33 @@ class Cleanup_Scheduler {
 	 * Removes the product_cat term, physical album directories (photos/ and
 	 * watermarked/), and the wp_Photolab_albums row.
 	 *
-	 * @param string $album_name Album name.
+	 * @param int    $album_id   Album DB id (v2.0.0 FK), 0 when the photo row
+	 *                           predates the album_id backfill.
+	 * @param string $album_name Album name — used as fallback lookup key when
+	 *                           $album_id is 0.
 	 * @param array  $context    Logger context.
 	 * @return void
 	 */
-	private function maybe_delete_album( string $album_name, array $context ): void {
+	private function maybe_delete_album( int $album_id, string $album_name, array $context ): void {
 		global $wpdb;
 
 		$photos_table = $wpdb->prefix . 'Photolab_photos';
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$remaining = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM `{$photos_table}` WHERE album_name = %s",
-				$album_name
+		$remaining = $album_id > 0
+			? (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM `{$photos_table}` WHERE album_id = %d",
+					$album_id
+				)
 			)
-		);
+			: (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM `{$photos_table}` WHERE album_id IS NULL AND album_name = %s",
+					$album_name
+				)
+			);
 
 		if ( $remaining > 0 ) {
 			Logger::info(
@@ -463,13 +486,21 @@ class Cleanup_Scheduler {
 
 		// Fetch album row for term_id.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$album = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT id, term_id FROM `{$albums_table}` WHERE album_name = %s",
-				$album_name
-			),
-			ARRAY_A
-		);
+		$album = $album_id > 0
+			? $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT id, term_id FROM `{$albums_table}` WHERE id = %d",
+					$album_id
+				),
+				ARRAY_A
+			)
+			: $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT id, term_id FROM `{$albums_table}` WHERE album_name = %s",
+					$album_name
+				),
+				ARRAY_A
+			);
 
 		if ( ! $album ) {
 			Logger::warning(
