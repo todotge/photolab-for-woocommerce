@@ -231,8 +231,13 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 		}
 
-		// 3. Resolve expiration to MySQL DATETIME or null.
-		$expiration_dt    = \DateTime::createFromFormat( 'Y-m-d', $expiration_date );
+		// 3. Resolve expiration to MySQL DATETIME (UTC midnight) or null.
+		//    Explicit '00:00:00' + UTC timezone: createFromFormat() otherwise
+		//    fills the unspecified time fields with the current wall-clock
+		//    time in the PHP default timezone, which drifted from the UTC
+		//    values used elsewhere (current_time('mysql', true)) and made
+		//    expiry fire hours early/late depending on when /start was called.
+		$expiration_dt    = \DateTime::createFromFormat( 'Y-m-d H:i:s', $expiration_date . ' 00:00:00', new \DateTimeZone( 'UTC' ) );
 		$expiration_value = ( '' !== $expiration_date && $expiration_dt instanceof \DateTime )
 			? $expiration_dt->format( 'Y-m-d H:i:s' )
 			: null;
