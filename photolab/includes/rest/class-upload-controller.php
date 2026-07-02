@@ -958,6 +958,27 @@ class Upload_Controller extends \WP_REST_Controller {
 			"photolab_album_{$album_id}"
 		);
 
+		// WC_Queue_Interface::schedule_single() returns 0 on failure (never
+		// throws). Left unchecked, the album sits in 'watermarking' with its
+		// photos still 'uploaded' and no AS job ever claims them — no cron
+		// covers that combination (daily cleanup §6.1.2 only rescues photos
+		// already claimed, i.e. photo_status='watermarking').
+		if ( ! $action_id ) {
+			Logger::error(
+				sprintf(
+					'Upload_Controller::enqueue_watermark_batch — schedule_single fallito album=%d photos=%d.',
+					$album_id,
+					count( $photo_ids )
+				),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_enqueue_failed',
+				__( 'Impossibile accodare il job di watermark. Riprova.', 'photolab' ),
+				array( 'status' => 500 )
+			);
+		}
+
 		Logger::info(
 			sprintf(
 				'Upload_Controller::enqueue_watermark_batch — album=%d photos=%d action_id=%d.',

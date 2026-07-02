@@ -30,7 +30,9 @@
 			const err = await response.json().catch( function () {
 				return { message: response.statusText };
 			} );
-			throw new Error( err.message || 'HTTP ' + response.status );
+			const error  = new Error( err.message || 'HTTP ' + response.status );
+			error.status = response.status;
+			throw error;
 		}
 
 		return response.json();
@@ -50,6 +52,7 @@
 			aborted:            false,
 			watermarkInterval:  null,
 			watermarkAttempts:  0,
+			watermarkFailures:  0,
 		},
 		watermark: {
 			active:   cfg.watermarkActive   || false,
@@ -263,6 +266,7 @@
 
 	const WATERMARK_POLL_INTERVAL_MS = 2000;
 	const WATERMARK_POLL_MAX_TICKS   = 300; // 300 × 2s = 10 min safety timeout.
+	const WATERMARK_POLL_MAX_FAILURES = 5; // consecutive network/API failures.
 
 	function stopWatermarkPolling() {
 		if ( state.upload.watermarkInterval ) {
@@ -270,6 +274,7 @@
 			state.upload.watermarkInterval = null;
 		}
 		state.upload.watermarkAttempts = 0;
+		state.upload.watermarkFailures = 0;
 	}
 
 	function setWatermarkStatusText( text ) {
@@ -308,6 +313,7 @@
 				const pending   = parseInt( data.pending,   10 ) || 0;
 				const failed    = parseInt( data.failed,    10 ) || 0;
 
+				state.upload.watermarkFailures = 0;
 				setWatermarkStatusText( 'Watermarking: ' + completed + ' / ' + total + ' photos' );
 
 				if ( pending === 0 ) {
@@ -320,6 +326,15 @@
 				}
 			} catch ( err ) {
 				console.error( 'Photolab watermark-status error:', err.message );
+				state.upload.watermarkFailures += 1;
+
+				if ( state.upload.watermarkFailures >= WATERMARK_POLL_MAX_FAILURES ) {
+					stopWatermarkPolling();
+					setUploadAlert(
+						'Lost connection while checking watermark status. Reload the page to refresh status.',
+						false
+					);
+				}
 			}
 		}, WATERMARK_POLL_INTERVAL_MS );
 	}
@@ -677,5 +692,10 @@
 	syncWatermarkUI();
 	updateLoadMoreButton();
 	loadMoreAlbums();
+
+	window.addEventListener( 'beforeunload', function () {
+		if ( state.upload.heartbeatInterval ) clearInterval( state.upload.heartbeatInterval );
+		if ( state.upload.watermarkInterval ) clearInterval( state.upload.watermarkInterval );
+	} );
 
 }() );

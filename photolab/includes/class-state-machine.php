@@ -81,7 +81,7 @@ class State_Machine {
 			self::PHOTO_UPLOADED     => array( self::PHOTO_WATERMARKING, self::PHOTO_FAILED, self::PHOTO_DELETED ),
 			self::PHOTO_WATERMARKING => array( self::PHOTO_WATERMARKED, self::PHOTO_FAILED, self::PHOTO_DELETED ),
 			self::PHOTO_WATERMARKED  => array( self::PHOTO_DELETED ),
-			self::PHOTO_FAILED       => array( self::PHOTO_WATERMARKING, self::PHOTO_DELETED ),
+			self::PHOTO_FAILED       => array( self::PHOTO_UPLOADED, self::PHOTO_WATERMARKING, self::PHOTO_DELETED ),
 			self::PHOTO_DELETED      => array(),
 		),
 	);

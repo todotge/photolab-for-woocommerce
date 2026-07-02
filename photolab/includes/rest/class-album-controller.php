@@ -369,11 +369,14 @@ class Album_Controller extends \WP_REST_Controller {
 		$deleted_photos   = 0;
 		$deleted_products = 0;
 
-		// Fetch all photos for this album.
+		// Fetch all photos for this album. Joins on album_id (v2.0.0 FK) with a
+		// fallback to album_name for legacy rows where album_id is still NULL.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$photos = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, attachment_id, wc_product_id FROM {$photos_table} WHERE album_name = %s",
+				"SELECT id, attachment_id, wc_product_id FROM {$photos_table}
+				 WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )",
+				$id,
 				$album_name
 			),
 			ARRAY_A
@@ -386,6 +389,15 @@ class Album_Controller extends \WP_REST_Controller {
 
 		// Delete WC products and Media Library attachments per photo.
 		foreach ( $photos ?: array() as $photo ) {
+			// Extend execution time per photo — album deletes can span 2000+
+			// rows and each wp_delete_attachment()/wp_delete_post() call does
+			// its own internal queries; without this the request can hit
+			// max_execution_time mid-loop, stranding the album in 'deleting'
+			// (no FSM exit transition and no recovery cron cover that state).
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( 120 );
+			}
+
 			$attachment_id = (int) $photo['attachment_id'];
 			$product_id    = (int) $photo['wc_product_id'];
 
@@ -447,9 +459,17 @@ class Album_Controller extends \WP_REST_Controller {
 			}
 		}
 
-		// Remove DB rows.
+		// Remove DB rows. Same album_id-first, album_name-fallback predicate as
+		// the SELECT above, so nothing selected for deletion above is skipped
+		// here.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$wpdb->delete( $photos_table, array( 'album_name' => $album_name ), array( '%s' ) );
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$photos_table} WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )",
+				$id,
+				$album_name
+			)
+		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$wpdb->delete( $albums_table, array( 'id' => $id ), array( '%d' ) );
 
