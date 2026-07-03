@@ -106,7 +106,7 @@ class Cleanup_Scheduler {
 			return;
 		}
 
-		as_schedule_recurring_action(
+		$action_id = as_schedule_recurring_action(
 			time(),
 			DAY_IN_SECONDS,
 			self::HOOK,
@@ -114,8 +114,20 @@ class Cleanup_Scheduler {
 			'photolab'
 		);
 
+		// as_schedule_recurring_action() returns 0 on failure (never throws).
+		// Left unchecked, this logs "scheduled" every time plugins_loaded runs
+		// even when nothing was ever persisted — which is exactly what masked
+		// this hook never actually landing in wp_actionscheduler_actions.
+		if ( ! $action_id ) {
+			Logger::error(
+				'Cleanup_Scheduler::schedule() — as_schedule_recurring_action ha restituito 0, job NON schedulato.',
+				array( 'source' => 'photolab-cleanup' )
+			);
+			return;
+		}
+
 		Logger::info(
-			'Cleanup_Scheduler::schedule() — job giornaliero schedulato.',
+			sprintf( 'Cleanup_Scheduler::schedule() — job giornaliero schedulato (action_id=%d).', $action_id ),
 			array( 'source' => 'photolab-cleanup' )
 		);
 	}
@@ -168,7 +180,7 @@ class Cleanup_Scheduler {
 			$first_run = time() + HOUR_IN_SECONDS;
 		}
 
-		as_schedule_recurring_action(
+		$action_id = as_schedule_recurring_action(
 			$first_run,
 			DAY_IN_SECONDS,
 			self::DAILY_HOOK,
@@ -176,9 +188,18 @@ class Cleanup_Scheduler {
 			'photolab'
 		);
 
+		if ( ! $action_id ) {
+			Logger::error(
+				'Cleanup_Scheduler::schedule_daily() — as_schedule_recurring_action ha restituito 0, job NON schedulato.',
+				array( 'source' => 'photolab-cleanup' )
+			);
+			return;
+		}
+
 		Logger::info(
 			sprintf(
-				'Cleanup_Scheduler::schedule_daily() — daily cleanup schedulato; primo run @ %s.',
+				'Cleanup_Scheduler::schedule_daily() — daily cleanup schedulato (action_id=%d); primo run @ %s.',
+				$action_id,
 				gmdate( 'Y-m-d H:i:s', $first_run )
 			),
 			array( 'source' => 'photolab-cleanup' )

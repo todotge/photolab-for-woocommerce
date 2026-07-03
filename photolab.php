@@ -3,7 +3,7 @@
  * Plugin Name:       Photolab
  * Plugin URI:        https://todot.it
  * Description:       Gestione e vendita massiva di album fotografici su WooCommerce.
- * Version:           2.0.0
+ * Version:           2.1.4
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Photolab Team
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'PHOTOLAB_VERSION', '2.0.0' );
+define( 'PHOTOLAB_VERSION', '2.1.4' );
 define( 'PHOTOLAB_DB_VERSION', '1.3.0' );
 define( 'PHOTOLAB_PLUGIN_FILE', __FILE__ );
 define( 'PHOTOLAB_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -112,16 +112,30 @@ function photolab_plugins_loaded(): void {
 	$admin = new Admin();
 	$admin->init();
 
-	// Register cleanup scheduler hook and ensure AS job is queued.
+	// Register cleanup scheduler hook.
 	$cleanup = new Cleanup_Scheduler();
 	$cleanup->init();
-	Cleanup_Scheduler::schedule();
-	Cleanup_Scheduler::schedule_daily();
 
 	// Register FSM recovery scheduler — flags crashed uploads as aborted.
 	$recovery = new Recovery_Scheduler();
 	$recovery->init();
-	Recovery_Scheduler::schedule();
+
+	// Ensure the recurring AS jobs are queued. Deferred to action_scheduler_init
+	// (fired by Action Scheduler itself once its own runner/data store is
+	// ready) instead of running inline here on plugins_loaded — recurring
+	// schedules created this early were silently rejected by AS (confirmed
+	// live: as_schedule_recurring_action() returned 0 every time, logged
+	// but no row ever landed in wp_actionscheduler_actions), while AS-backed
+	// single actions scheduled later in the request lifecycle (e.g. via
+	// WC()->queue() during a REST request) always worked.
+	add_action(
+		'action_scheduler_init',
+		static function () {
+			Cleanup_Scheduler::schedule();
+			Cleanup_Scheduler::schedule_daily();
+			Recovery_Scheduler::schedule();
+		}
+	);
 
 	// Block downloads of photos still being watermarked (FASE 5).
 	Download_Guard::init();
