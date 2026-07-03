@@ -105,6 +105,31 @@ class Watermark_Processor {
 
 				$mime = $image_info['mime'];
 
+				// Preventive memory guard — GD decodes the whole image into an
+				// uncompressed RGBA bitmap (width × height × 4 bytes), plus PHP/GD
+				// overhead. Estimate before allocating rather than after: by the
+				// time imagecreatefrom*() itself has returned, the fatal OOM (if
+				// any) already happened inside that call. A 36MP studio JPEG
+				// (~7360×4912, common Nikon D810 output) needs ~217MB just to
+				// decode — already tight against the 256MB minimum this plugin
+				// declares. 1.6x is the commonly cited GD overhead factor for
+				// true-color images with alpha.
+				$estimated_bytes = (int) $image_info[0] * (int) $image_info[1] * 4 * 1.6;
+				// wp_convert_hr_to_bytes() — WP core helper, handles '256M'/'1G'/
+				// '-1' (unlimited) the same way PHP's own ini parser does.
+				$memory_limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
+
+				if ( $memory_limit > 0 ) {
+					$available = $memory_limit - memory_get_usage( true );
+					if ( $estimated_bytes > $available ) {
+						return sprintf(
+							'GD: immagine troppo grande per la memoria disponibile (~%s MB stimati, ~%s MB liberi). Serve Imagick per foto di questa risoluzione.',
+							number_format( $estimated_bytes / 1048576, 1 ),
+							number_format( $available / 1048576, 1 )
+						);
+					}
+				}
+
 				$base = match ( $mime ) {
 					'image/jpeg' => imagecreatefromjpeg( $source_path ),
 					'image/png'  => imagecreatefrompng( $source_path ),
@@ -156,10 +181,22 @@ class Watermark_Processor {
 					}
 				}
 
+				// Dynamic output quality — larger photos get a slightly lower
+				// JPEG/WebP quality to keep the watermarked file (and the disk/
+				// bandwidth it costs to serve) proportional to megapixel count.
+				// Doesn't reduce peak decode memory (that's the guard above),
+				// only output size.
+				$pixel_count = (int) $image_info[0] * (int) $image_info[1];
+				$quality     = match ( true ) {
+					$pixel_count > 6000000 => 85,
+					$pixel_count > 2000000 => 80,
+					default                 => 75,
+				};
+
 				$result = match ( $mime ) {
-					'image/jpeg' => imagejpeg( $base, $dest_path, 90 ),
+					'image/jpeg' => imagejpeg( $base, $dest_path, $quality ),
 					'image/png'  => imagepng( $base, $dest_path ),
-					'image/webp' => imagewebp( $base, $dest_path, 90 ),
+					'image/webp' => imagewebp( $base, $dest_path, $quality ),
 					'image/gif'  => imagegif( $base, $dest_path ),
 					default      => false,
 				};
