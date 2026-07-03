@@ -93,7 +93,7 @@ class Recovery_Scheduler {
 			return;
 		}
 
-		as_schedule_recurring_action(
+		$action_id = as_schedule_recurring_action(
 			time(),
 			self::INTERVAL,
 			self::HOOK,
@@ -101,8 +101,19 @@ class Recovery_Scheduler {
 			'photolab'
 		);
 
+		// as_schedule_recurring_action() returns 0 on failure (never throws).
+		// Left unchecked, this logged "scheduled" on every plugins_loaded even
+		// when nothing was ever persisted to wp_actionscheduler_actions.
+		if ( ! $action_id ) {
+			Logger::error(
+				'Recovery_Scheduler::schedule() — as_schedule_recurring_action ha restituito 0, scan NON schedulato.',
+				array( 'source' => 'photolab-recovery' )
+			);
+			return;
+		}
+
 		Logger::info(
-			'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 15 min.',
+			sprintf( 'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 15 min (action_id=%d).', $action_id ),
 			array( 'source' => 'photolab-recovery' )
 		);
 	}
