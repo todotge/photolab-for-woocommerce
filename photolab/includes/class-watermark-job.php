@@ -177,7 +177,8 @@ class Watermark_Job {
 
 		wp_mkdir_p( $watermarked_dir );
 
-		$photos_table = $wpdb->prefix . 'Photolab_photos';
+		$photos_table    = $wpdb->prefix . 'Photolab_photos';
+		$last_exception  = null;
 
 		foreach ( $photo_ids as $photo_id ) {
 			if ( function_exists( 'set_time_limit' ) ) {
@@ -316,13 +317,29 @@ class Watermark_Job {
 					State_Machine::PHOTO_FAILED
 				);
 
-				// Rethrow so AS retries this batch.
-				throw $e;
+				// Don't rethrow here — a `throw` inside this loop iteration
+				// would exit process_batch() immediately, skipping both the
+				// remaining photo_ids in this batch and maybe_finalise_album()
+				// below. That left albums stuck in 'watermarking' forever
+				// whenever the last photo of a batch failed (confirmed live:
+				// album stayed 'watermarking' with a permanently-failed AS
+				// action and no pending retry). Collect it and rethrow once,
+				// after every photo has had a chance to process and the album
+				// has had a chance to settle.
+				$last_exception = $e;
 			}
 		}
 
-		// All photos in the batch terminal? Try to settle the album.
+		// All photos in the batch terminal (watermarked or failed)? Try to
+		// settle the album — runs regardless of whether any photo failed.
 		self::maybe_finalise_album( $album_id, $context );
+
+		if ( null !== $last_exception ) {
+			// Rethrow so Action Scheduler retries the batch (it will skip
+			// photos already terminal via the uploaded→watermarking CAS guard
+			// above and only touch what's still eligible).
+			throw $last_exception;
+		}
 
 		// Successful pass — clear retry counter.
 		delete_option( $attempt_key );
