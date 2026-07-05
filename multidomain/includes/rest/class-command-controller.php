@@ -139,16 +139,43 @@ class Command_Controller extends \WP_REST_Controller {
 			)
 		);
 
-		// POST /command/upload.
+		// POST /command/upload/start — proxy /upload/start on satellite.
 		register_rest_route(
 			$this->namespace,
-			'/command/upload',
+			'/command/upload/start',
 			array(
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
-					'callback'            => array( $this, 'upload' ),
+					'callback'            => array( $this, 'upload_start' ),
 					'permission_callback' => array( $this, 'admin_permissions_check' ),
-					'args'                => $this->get_upload_args(),
+					'args'                => $this->get_upload_start_args(),
+				),
+			)
+		);
+
+		// POST /command/upload/chunk — proxy /upload/chunk on satellite.
+		register_rest_route(
+			$this->namespace,
+			'/command/upload/chunk',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'upload_chunk' ),
+					'permission_callback' => array( $this, 'admin_permissions_check' ),
+				),
+			)
+		);
+
+		// POST /command/upload/complete — proxy /upload/complete on satellite.
+		register_rest_route(
+			$this->namespace,
+			'/command/upload/complete',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'upload_complete' ),
+					'permission_callback' => array( $this, 'admin_permissions_check' ),
+					'args'                => $this->get_upload_complete_args(),
 				),
 			)
 		);
@@ -241,7 +268,7 @@ class Command_Controller extends \WP_REST_Controller {
 		);
 	}
 
-	private function get_upload_args(): array {
+	private function get_upload_start_args(): array {
 		return array(
 			'satellite_id'   => array(
 				'type'              => 'string',
@@ -262,6 +289,20 @@ class Command_Controller extends \WP_REST_Controller {
 				'type'              => 'string',
 				'required'          => false,
 				'sanitize_callback' => 'sanitize_text_field',
+			),
+		);
+	}
+
+	private function get_upload_complete_args(): array {
+		return array(
+			'satellite_id' => array(
+				'type'              => 'string',
+				'required'          => true,
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'job_id'       => array(
+				'type'     => 'integer',
+				'required' => true,
 			),
 		);
 	}
@@ -425,25 +466,53 @@ class Command_Controller extends \WP_REST_Controller {
 	}
 
 	/**
-	 * POST /command/upload — orchestrate a full album upload to the satellite.
-	 *
-	 * Accepts multipart form data (satellite_id + album metadata + files).
+	 * POST /command/upload/start — proxy /upload/start on satellite.
 	 *
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function upload( $request ): \WP_REST_Response|\WP_Error {
+	public function upload_start( $request ): \WP_REST_Response|\WP_Error {
 		$satellite_id = (string) $request->get_param( 'satellite_id' );
 		$satellite    = $this->resolve_satellite( $satellite_id );
 		if ( is_wp_error( $satellite ) ) {
 			return $satellite;
 		}
 
-		$album_name      = (string) $request->get_param( 'album_name' );
-		$price           = (float) $request->get_param( 'price' );
-		$expiration_date = (string) $request->get_param( 'expiration_date' );
+		$body = array(
+			'album_name' => (string) $request->get_param( 'album_name' ),
+			'price'      => (float) $request->get_param( 'price' ),
+		);
 
-		// Collect uploaded files from the multipart request.
+		$expiration = (string) $request->get_param( 'expiration_date' );
+		if ( '' !== $expiration ) {
+			$body['expiration_date'] = $expiration;
+		}
+
+		$result = Satellite_Client::request( $satellite, 'POST', '/upload/start', $body );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return new \WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * POST /command/upload/chunk — proxy /upload/chunk on satellite.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function upload_chunk( $request ): \WP_REST_Response|\WP_Error {
+		$satellite_id = (string) $request->get_param( 'satellite_id' );
+		$satellite    = $this->resolve_satellite( $satellite_id );
+		if ( is_wp_error( $satellite ) ) {
+			return $satellite;
+		}
+
+		$job_id     = (int) $request->get_param( 'job_id' );
+		$term_id    = (int) $request->get_param( 'term_id' );
+		$album_name = (string) $request->get_param( 'album_name' );
+
 		$files = array();
 		if ( ! empty( $_FILES['files'] ) ) {
 			$files = $this->normalise_files( $_FILES['files'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
@@ -452,19 +521,48 @@ class Command_Controller extends \WP_REST_Controller {
 		if ( empty( $files ) ) {
 			return new \WP_Error(
 				'photolab_multidomain_no_files',
-				__( 'Nessun file ricevuto.', 'photolab-multidomain' ),
+				__( 'Nessun file ricevuto nel chunk.', 'photolab-multidomain' ),
 				array( 'status' => 400 )
 			);
 		}
 
-		$result = Satellite_Client::upload_album(
+		// Forward Idempotency-Key if the browser sent one — the satellite
+		// already supports it (Photolab base FASE 5). Let the caller
+		// generate it per chunk.
+		$idempotency_key = sanitize_text_field( (string) $request->get_header( 'Idempotency-Key' ) );
+
+		$result = \PhotolabMultidomain\Satellite_Client::upload_chunk_single(
 			$satellite,
+			$job_id,
+			$term_id,
 			$album_name,
-			$price,
-			$expiration_date,
-			$files
+			$files,
+			'Chunk'
 		);
 
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return new \WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * POST /command/upload/complete — proxy /upload/complete on satellite.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function upload_complete( $request ): \WP_REST_Response|\WP_Error {
+		$satellite_id = (string) $request->get_param( 'satellite_id' );
+		$satellite    = $this->resolve_satellite( $satellite_id );
+		if ( is_wp_error( $satellite ) ) {
+			return $satellite;
+		}
+
+		$job_id = (int) $request->get_param( 'job_id' );
+
+		$result = Satellite_Client::request( $satellite, 'POST', '/upload/complete', array( 'job_id' => $job_id ) );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

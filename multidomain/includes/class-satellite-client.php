@@ -178,86 +178,6 @@ class Satellite_Client {
 		return self::unwrap( $response, $method . ' ' . $path );
 	}
 
-	// -------------------------------------------------------------------------
-	// Upload orchestration
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Upload files to a new album on the satellite.
-	 *
-	 * Orchestrates the full multiphase flow:
-	 *   1. POST /upload/start  — create album, get job_id + term_id
-	 *   2. POST /upload/chunk  — send all files in a single chunk
-	 *   3. POST /upload/complete — finalise
-	 *
-	 * On any step failure the album may be left in a transient state
-	 * (uploading/aborted) — the satellite's own recovery cron will eventually
-	 * clean it up. We don't attempt rollback here (the satellite has no
-	 * rollback API, and partial-state albums are harmless).
-	 *
-	 * @param array<string, string> $satellite       Satellite row.
-	 * @param string                $album_name      Album name.
-	 * @param float                 $price           Price per photo.
-	 * @param string                $expiration_date Y-m-d or empty.
-	 * @param array<int, array>     $files           Array of $_FILES-style file arrays, each with 'tmp_name','name','type','size'.
-	 * @return array|\WP_Error On success: ['album_name','job_id','processed','total','errors'].
-	 */
-	public static function upload_album(
-		array $satellite,
-		string $album_name,
-		float $price,
-		string $expiration_date,
-		array $files
-	): array|\WP_Error {
-
-		$context = 'Upload verso ' . ( $satellite['label'] ?? $satellite['url'] );
-
-		// ── Step 1: start ─────────────────────────────────────────────────
-		$start_body = array(
-			'album_name' => $album_name,
-			'price'      => $price,
-		);
-		if ( '' !== $expiration_date ) {
-			$start_body['expiration_date'] = $expiration_date;
-		}
-
-		$start = self::request( $satellite, 'POST', '/upload/start', $start_body );
-		if ( is_wp_error( $start ) ) {
-			return $start;
-		}
-
-		$job_id  = (int) ( $start['job_id'] ?? 0 );
-		$term_id = (int) ( $start['term_id'] ?? 0 );
-		if ( $job_id <= 0 || $term_id <= 0 ) {
-			return new \WP_Error(
-				'photolab_multidomain_upload_start',
-				sprintf(
-					/* translators: %s = context */
-					__( '%s: /upload/start ha risposto senza job_id o term_id validi.', 'photolab-multidomain' ),
-					$context
-				)
-			);
-		}
-
-		// ── Step 2: chunk ─────────────────────────────────────────────────
-		$chunk_data = self::upload_chunk_single( $satellite, $job_id, $term_id, $album_name, $files, $context );
-		if ( is_wp_error( $chunk_data ) ) {
-			return $chunk_data;
-		}
-
-		// ── Step 3: complete ──────────────────────────────────────────────
-		self::request( $satellite, 'POST', '/upload/complete', array( 'job_id' => $job_id ) );
-		// /complete is idempotent (no-op if already in watermarking) — ignore errors.
-
-		return array_merge(
-			array(
-				'album_name' => $album_name,
-				'job_id'     => $job_id,
-			),
-			$chunk_data
-		);
-	}
-
 	/**
 	 * Send a single multipart chunk to the satellite.
 	 *
@@ -276,7 +196,7 @@ class Satellite_Client {
 	 * @param string                $context    Error context label.
 	 * @return array|\WP_Error
 	 */
-	private static function upload_chunk_single(
+	public static function upload_chunk_single(
 		array $satellite,
 		int $job_id,
 		int $term_id,

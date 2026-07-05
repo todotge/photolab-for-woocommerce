@@ -314,7 +314,15 @@
 		}
 	}
 
-	// ── Upload form ───────────────────────────────────────────────────────────
+	// ── Upload form (chunked) ──────────────────────────────────────────────────
+
+	const UPLOAD_CHUNK_SIZE = 10; // Files per chunk sent to the satellite.
+
+	// Unique Idempotency-Key prefix for this session — reused across chunks
+	// within the same upload to let the satellite deduplicate safely.
+	function uploadIdempotencyKey() {
+		return 'pmd-' + Date.now().toString( 36 ) + '-' + Math.random().toString( 36 ).slice( 2, 10 );
+	}
 
 	if ( elUploadForm ) {
 		elUploadForm.addEventListener( 'submit', async function ( e ) {
@@ -328,40 +336,98 @@
 			}
 
 			const filesEl = document.getElementById( 'pmdFiles' );
-			if ( ! filesEl || ! filesEl.files.length ) {
+			const allFiles = filesEl ? Array.from( filesEl.files ) : [];
+			if ( ! allFiles.length ) {
 				showAlert( 'Seleziona almeno un file.', false );
 				return;
 			}
 
+			const albumName  = document.getElementById( 'pmdAlbumName' ).value;
+			const price      = parseFloat( document.getElementById( 'pmdPrice' ).value ) || 0;
+			const expiration = document.getElementById( 'pmdExpiration' ).value || '';
+			const total      = allFiles.length;
+
 			if ( elUploadStatus ) {
 				elUploadStatus.style.display = 'inline';
-				elUploadStatus.textContent = 'Caricamento in corso...';
 			}
 
-			const fd = new FormData();
-			fd.append( 'satellite_id', sid );
-			fd.append( 'album_name', document.getElementById( 'pmdAlbumName' ).value );
-			fd.append( 'price', document.getElementById( 'pmdPrice' ).value );
-			fd.append( 'expiration_date', document.getElementById( 'pmdExpiration' ).value || '' );
-			for ( let i = 0; i < filesEl.files.length; i++ ) {
-				fd.append( 'files[' + i + ']', filesEl.files[ i ] );
+			function updateProgress( processed ) {
+				if ( elUploadStatus ) {
+					elUploadStatus.textContent = processed + ' / ' + total;
+				}
+			}
+
+			let jobId, termId;
+			try {
+				const startBody = new FormData();
+				startBody.append( 'satellite_id', sid );
+				startBody.append( 'album_name', albumName );
+				startBody.append( 'price', price );
+				if ( expiration ) startBody.append( 'expiration_date', expiration );
+
+				const startData = await apiFetch( '/command/upload/start', { method: 'POST', body: startBody } );
+				jobId  = startData.job_id;
+				termId = startData.term_id;
+			} catch ( startErr ) {
+				showAlert( 'Errore avvio upload: ' + startErr.message, false );
+				if ( elUploadStatus ) elUploadStatus.style.display = 'none';
+				return;
+			}
+
+			let processed = 0;
+			const errors  = [];
+			const chunkIdempotencyKey = uploadIdempotencyKey();
+
+			for ( let i = 0; i < allFiles.length; i += UPLOAD_CHUNK_SIZE ) {
+				const chunk = allFiles.slice( i, i + UPLOAD_CHUNK_SIZE );
+
+				const chunkBody = new FormData();
+				chunkBody.append( 'satellite_id', sid );
+				chunkBody.append( 'job_id', jobId );
+				chunkBody.append( 'term_id', termId );
+				chunkBody.append( 'album_name', albumName );
+				chunk.forEach( function ( file, j ) {
+					chunkBody.append( 'files[' + j + ']', file );
+				} );
+
+				try {
+					const chunkData = await apiFetch( '/command/upload/chunk', {
+						method: 'POST',
+						body: chunkBody,
+						headers: { 'Idempotency-Key': chunkIdempotencyKey + '-chunk' + Math.floor( i / UPLOAD_CHUNK_SIZE ) },
+					} );
+					processed += chunkData.processed;
+					updateProgress( processed );
+					if ( chunkData.errors && chunkData.errors.length ) {
+						errors.push.apply( errors, chunkData.errors );
+					}
+				} catch ( chunkErr ) {
+					errors.push( 'Chunk ' + ( Math.floor( i / UPLOAD_CHUNK_SIZE ) + 1 ) + ' errore: ' + chunkErr.message );
+				}
 			}
 
 			try {
-				const result = await apiFetch( '/command/upload', { method: 'POST', body: fd } );
-				const msg = 'Caricato: ' + result.processed + '/' + result.total +
-					' foto. Album: ' + escHtml( result.album_name ) +
-					( ( result.errors && result.errors.length ) ? ' (' + result.errors.length + ' errori)' : '' );
-				showAlert( msg, true );
-				elUploadForm.reset();
-				await loadAlbums();
-			} catch ( err ) {
-				showAlert( 'Errore upload: ' + err.message, false );
-			} finally {
-				if ( elUploadStatus ) {
-					elUploadStatus.style.display = 'none';
-				}
+				const completeBody = new FormData();
+				completeBody.append( 'satellite_id', sid );
+				completeBody.append( 'job_id', jobId );
+				await apiFetch( '/command/upload/complete', { method: 'POST', body: completeBody } );
+			} catch ( completeErr ) {
+				console.error( 'Multidomain /command/upload/complete error:', completeErr.message );
 			}
+
+			if ( elUploadStatus ) elUploadStatus.style.display = 'none';
+			elUploadForm.reset();
+
+			if ( errors.length === 0 ) {
+				showAlert( 'Caricato: ' + processed + '/' + total + ' foto su ' + escHtml( albumName ) + '.', true );
+			} else {
+				showAlert(
+					'Caricato ' + processed + '/' + total + ' con ' + errors.length + ' errore/i. ' +
+					errors.slice( 0, 3 ).join( ' | ' ),
+					false
+				);
+			}
+			await loadAlbums();
 		} );
 	}
 

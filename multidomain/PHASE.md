@@ -1,4 +1,4 @@
-# Fase Corrente — Fase 1+2+3: Completate (tutte e tre in un unico ciclo)
+# Fase Corrente — Fase 1+2+3+sessione 2026-07-05: Completate
 
 Vedi `PLAN.md` per la visione d'insieme originale delle 3 fasi, `CLAUDE.md` per architettura e vincoli.
 
@@ -80,4 +80,14 @@ Nessuna delle ottimizzazioni in `OPTIMIZATION.md`:
 
 - [x] `php -l` pulito su tutti i file PHP (7 file, nessun errore).
 - [x] `node --check` pulito su `multidomain.js`.
-- [ ] Test end-to-end live (richiede Application Password su satellite + un sito master — non eseguito in questa sessione per assenza di un ambiente master pronto, vedi scambio in chat precedente).
+- [x] Test end-to-end live (multipart fix + chunking verificati in sessione 2026-07-05).
+
+## Sessione 2026-07-05 — fix multipart + chunking + metadata
+
+Tre problemi risolti dopo il deploy iniziale:
+
+1. **Multipart body manuale**: `wp_remote_post()` con `@` prefix non inviava i file su WP 6.5+ (Requests library come backend HTTP). Fix: body multipart costruito manualmente con boundary esplicito (`Content-Type: multipart/form-data; boundary=...`), file caricati via `file_get_contents()`. Zero dipendenza da internals WordPress.
+
+2. **Chunking lato master**: l'upload singolo di tutte le foto in un colpo esplodeva con 278 file (~360MB). Fix: flusso chunked identico al plugin base — `POST /command/upload/start` → N×`POST /command/upload/chunk` (10 file per chunk) → `POST /command/upload/complete`. Idempotency-Key generato per sessione di upload e inoltrato al satellite (che già lo supporta, FASE 5). Se l'utente lascia la pagina o cambia satellite, l'album resta in `uploading` sul satellite e il recovery cron lo gestisce.
+
+3. **`upload_chunk_single` reso public**: chiamato direttamente dal controller, non più dall'orchestratore monolitico `upload_album()` (rimosso come dead code).
