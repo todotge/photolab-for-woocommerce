@@ -71,6 +71,8 @@ Log WC: `WooCommerce > Status > Logs`. Source attivi: `photolab`, `photolab-fsm`
 - **FASE 3** — Watermark_Job riusa il `wc_product_id` già scritto dal chunk; il prodotto WC è creato sincrono (downloads + categoria), il thumbnail è settato async dopo compositing. Niente "draft" intermedio: il prodotto è `publish` da subito ma senza featured image fino al watermark. (Download guard FASE 5 bloccherà acquisti su `photo_status != 'watermarked'`.)
 - **FASE 3** — Endpoint statistico è `GET /photos/watermark-status` (non `/photos/status`). Singola query con `COUNT(CASE …)` per minimizzare DB load durante polling.
 - **FASE 3 — GD memory guard + qualità dinamica (sessione 2026-07, non nella spec originale)**: `Watermark_Processor::apply()` path GD stima `width×height×4×1.6` prima di `imagecreatefrom*()` e fallisce con errore esplicito se supera la memoria residua (`wp_convert_hr_to_bytes(ini_get('memory_limit')) - memory_get_usage(true)`) — previene OOM fatale dentro la chiamata di decode su foto ad alta risoluzione (36MP stimati ~217MB, già al limite del `memory_limit` minimo 256MB dichiarato). Qualità output JPEG/WebP dinamica (85/80/75 per pixel count >6M/>2M/meno) invece di 90 fisso — riduce dimensione file proporzionalmente alla risoluzione sorgente, non riduce la memoria di picco.
+- **FASE 3 — ImageMagick CLI fallback (sessione 2026-07-05, v2.1.6)**: terzo engine dopo Imagick PHP e prima di GD. Auto-rileva `convert` via `exec('which convert')`. Se presente, lo usa via `proc_open()` con array di argomenti (no shell injection). Più veloce di GD per foto grandi. Su franz/palmbeach non disponibile — cade su GD.
+- **FASE 3 — `wp_generate_attachment_metadata()` (sessione 2026-07-05, v2.1.7)**: revert decisione originale di saltarlo. Chiamato dopo `set_post_thumbnail()` in `Watermark_Job::process_batch_inner()`. Senza metadati, le immagini prodotto WooCommerce non appaiono nel frontend (catalogo, categoria, pagina singola) anche se il file esiste ed è servito.
 - **FASE 4** — Ownership check esteso a `/upload/status` (mancante in spec originale). Logger source granulari `photolab-rate-limit` + `photolab-ownership`. UI side: status label mapping per badge, Delete button styling disabled (cursor-not-allowed gray) per status `uploading`/`watermarking`/`deleting`. `userCanUpload` flag computed server-side in `Admin::user_can_upload()` per pre-disable form quando rate limit raggiunto.
 - **FASE 5** — Filter usato è `woocommerce_product_file_download_path` (NON `woocommerce_downloadable_file_download_url` — quello arriva troppo tardi nel ciclo download). DB error in lookup `photo_status` = fail-OPEN (path invariato + log `error`), non fail-closed: outage infra non deve bloccare download legittimi. Idempotency-Key sanitise stretto (regex 128 char) → key invalida trattata come absent (no error 400). Transient store SOLO dopo response success: failure mid-chunk → no transient → retry valido riprocessa. Logger usa `Logger::debug/info/warning/error`, NON `Logger::log` (che non esiste nel codice — la spec era ambigua su questo).
 - **FASE 6** — DB version bumpata a `1.3.0`. Spec 6.1.2 cita `updated_at` ma la colonna non esisteva: aggiunta con `ON UPDATE CURRENT_TIMESTAMP` così MySQL la mantiene fresca senza modifiche al codice CAS. Spec 6.1.1 cita `modified_gmt` su `wp_actionscheduler_actions`: colonna non esiste — usato `COALESCE(last_attempt_gmt, scheduled_date_gmt)`. Spec 6.1.1 dice "marca failed": evitato (AS gestisce internamente lifecycle; force-fail manuale racerebbe con worker AS). Per-photo retry counter implementato come WP option (option `photolab_watermark_retry_{photo_id}`, mirror in `wp_Photolab_photos.retry_count`) bumped da `Watermark_Job::bump_photo_retry_counter()` nel branch catch (NON da `Cleanup_Scheduler` come scelta della spec — più atomico ed evita race tra worker e cleanup). Cleanup legge l'option in §6.1.3 per decidere il budget. `Watermark_Job` cancella `retry_*` + `notified_*` su CAS→`watermarked` per evitare accumulo. Filter `action_scheduler_retention_period` registrato a top-level in `photolab.php` (NON dentro `Cleanup_Scheduler::init`) così AS lo trova su ogni request, non solo dopo l'init del cleanup. Logger usa `Logger::info/debug/warning/error` (NON `Logger::log` come citato dalla spec — non esiste nel codice). Notifiche admin guard-ate da option `photolab_watermark_notified_{photo_id}` per evitare spam.
@@ -770,3 +772,86 @@ Revert a v1.0.9:
 2. Ripristinare schema DB da backup pre-migrazione v2.0.0.
 3. Deploy v1.0.9.
 4. Le foto caricate con v2.0.0 avranno `photo_status` diverso da atteso → script di fix opzionale.
+
+## graphify-temporal
+
+Temporal enrichment for graphify knowledge graphs — stamps nodes with filesystem
+timestamps and creates deterministic `preceded_by` edges.
+
+> **Note:** `graphify-temporal` is a SEPARATE command from `graphify`.
+> The enrichment subcommand is `graphify-temporal enrich`, NOT `graphify enrich`.
+> graphify itself has no temporal features — this extension adds them.
+>
+> **Workflow:** after running `/graphify` to build or update the graph,
+> always run `graphify-temporal enrich` immediately.  The graph is not
+> complete without temporal stamps.  `enrich` is idempotent — safe to
+> re-run anytime.
+
+### Setup
+```bash
+pip install git+https://github.com/todotge/graphify-temporal.git
+```
+Or clone and install locally:
+```bash
+git clone https://github.com/todotge/graphify-temporal.git
+cd graphify-temporal
+pip install .
+```
+Editable install (development):
+```bash
+uv venv && uv pip install -e ".[dev]"
+```
+
+> **If `graphify-temporal` is not found** after pip install, the binary lives
+> in the venv's `bin/` directory.  Use the full path
+> (`.venv/bin/graphify-temporal`) or fall back to
+> `python -m graphify_temporal` — both are equivalent.
+
+### Usage
+```bash
+graphify-temporal enrich                     # default: mtime + intra-file edges
+graphify-temporal enrich --use-birthtime     # true creation time (st_birthtime)
+graphify-temporal enrich --include-dir-mtime # directory arrival proxy
+graphify-temporal enrich --use-birthtime --include-dir-mtime  # full timeline
+graphify-temporal enrich --cross-file        # cross-file chronological edges
+graphify-temporal enrich --dry-run           # preview, no write
+graphify-temporal enrich --since DATE        # filter by modification date
+graphify-temporal enrich --include GLOB      # filter files by glob (repeatable)
+graphify-temporal enrich --exclude GLOB      # exclude files by glob (repeatable)
+```
+
+### Install into AI assistant
+```bash
+graphify-temporal install                    # auto-detect all clients
+graphify-temporal install --platform claude   # force a specific client
+graphify-temporal uninstall                  # remove instructions
+```
+
+### Querying
+```bash
+graphify-temporal query "auth"              # search nodes (one per file)
+graphify-temporal query --full               # show every node, not collapsed
+graphify-temporal query --since DATE         # filter by timestamp
+graphify-temporal query --order newest-first # sort chronologically
+graphify-temporal timeline                  # walk preceded_by chain (one per file)
+graphify-temporal timeline --full            # show every node, not collapsed
+graphify-temporal timeline "node_id"         # from a specific node
+graphify-temporal stats                      # temporal coverage
+```
+
+When a user asks for time-based reports ("last week", "what changed today"),
+compute the date range with `date -I` or `datetime` first, then pass it to
+`--since` / `--before`.  The tool requires explicit YYYY-MM-DD dates — it
+does not understand relative time expressions.
+
+### Testing
+```bash
+.venv/bin/pytest tests/ -v
+```
+
+### Key facts
+- Zero runtime dependencies — stdlib only, Python >= 3.10
+- Idempotent — safe to re-run with different flags (updates in-place)
+- Works on Linux, macOS, and Windows
+- `st_birthtime` supported on Linux (kernel >= 4.11), macOS, Windows
+

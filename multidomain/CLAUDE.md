@@ -70,7 +70,7 @@ CRUD via `get_option`/`update_option` nativi — nessuna tabella custom, nessuna
 
 ## Comandi supportati (un satellite alla volta)
 
-- **Upload**: orchestrazione multi-step lato master (`/upload/start` → N×`/upload/chunk` → `/upload/complete` sul satellite).
+- **Upload chunked**: orchestrazione JS lato browser (10 file per chunk, come il plugin base). `/command/upload/start` → N×`/command/upload/chunk` (Idempotency-Key per chunk, multipart corpo manuale) → `/command/upload/complete`. Se l'utente lascia la pagina, l'album resta in `uploading` sul satellite e il recovery cron lo gestisce.
 - **Delete album**: proxy diretto a `DELETE /albums/{id}` sul satellite.
 - **Reset album abortito**: proxy diretto a `POST /albums/{id}/reset` sul satellite.
 - **Lista album** (per popolare la UI): proxy a `GET /albums`, fetch on-demand quando l'admin seleziona il satellite target — nessuna cache persistente.
@@ -87,7 +87,9 @@ Namespace `photolab-multidomain/v1` (diverso da `photolab/v1` del plugin base). 
 | `DELETE` | `/satellites/{id}` | Rimuove satellite |
 | `POST` | `/satellites/{id}/ping` | Test connessione |
 | `GET` | `/command/albums` | query `satellite_id` → proxy `GET /albums` |
-| `POST` | `/command/upload` | orchestrazione upload multi-step |
+| `POST` | `/command/upload/start` | proxy `/upload/start` → `{job_id, term_id}` |
+| `POST` | `/command/upload/chunk` | proxy `/upload/chunk` (multipart, Idempotency-Key supportato) |
+| `POST` | `/command/upload/complete` | proxy `/upload/complete` (idempotente) |
 | `POST` | `/command/album/{id}/delete` | proxy `DELETE /albums/{id}` |
 | `POST` | `/command/album/{id}/reset` | proxy `POST /albums/{id}/reset` |
 

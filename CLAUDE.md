@@ -66,7 +66,7 @@ wp i18n make-pot photolab/ photolab/languages/photolab.pot --domain=photolab
 
 # Stato Attuale
 
-Versione plugin: **2.1.5** (DB schema **1.3.0**). Deployata e verificata live su `franz.santacruzfotolab.com` (sostituisce `news.neoagent.co`). v2.0.0+ introduce **FSM + recovery (FASE 2 + 2.5)**, **watermark async via Action Scheduler (FASE 3)**, **multi-upload con rate limiting (FASE 4)**, **download guard + Idempotency-Key (FASE 5)**, **daily cleanup failsafe (FASE 6)** e **distributed lock opzionale (FASE 8)** — tutte confermate funzionanti in produzione dopo la sessione di bugfix 2026-07-02/03 (vedi sezione "Bugfix sessione 2026-07" più sotto).
+Versione plugin: **2.1.7** (DB schema **1.3.0**). Deployata e verificata live su `franz.santacruzfotolab.com` (sostituisce `news.neoagent.co`). Nuovo satellite: `palmbeach.santacruzfotolab.com`. v2.0.0+ introduce **FSM + recovery**, **watermark async**, **rate limiting**, **download guard + Idempotency-Key**, **cleanup failsafe** e **distributed lock opzionale** — tutte confermate funzionanti. Estensione standalone **Multidomain** (`../multidomain/`) aggiunta in sessione 2026-07-03/05.
 
 **Decisioni architetturali critiche prese in produzione:**
 - Interactivity API **abbandonata** — `cdn.tailwindcss.com` iniettava `type="module"` dinamici che rompevano l'import map WP. CDN ora rimosso.
@@ -128,7 +128,13 @@ Sei bug reali trovati e fixati su `franz.santacruzfotolab.com`, tutti verificati
 
 **Miglioramenti GD (non bugfix, richiesti esplicitamente dopo confronto con un progetto simile):** `Watermark_Processor::apply()` path GD ora ha (1) guard preventivo di memoria — stima `width×height×4×1.6` prima di `imagecreatefrom*()`, fallisce con errore esplicito se supera la memoria residua, invece di rischiare OOM fatale dentro la chiamata di decode; (2) qualità JPEG/WebP dinamica in output (85/80/75 per pixel count >6M/>2M/meno) invece di 90 fisso, per contenere la dimensione file proporzionalmente alla risoluzione sorgente.
 
-**Versioning**: durante i redeploy manuali su franz, il bump di `PHOTOLAB_VERSION` (header + costante) si è dimostrato necessario per invalidare la cache e confermare che il codice nuovo gira davvero (verificato cercando la stringa versione nella pagina admin dopo ogni redeploy, prima di testare la logica del fix).
+**Versioning**: durante i redeploy manuali su franz/palmbeach, il bump di `PHOTOLAB_VERSION` (header + costante) si è dimostrato necessario per invalidare la cache e confermare che il codice nuovo gira davvero (verificato cercando la stringa versione nella pagina admin dopo ogni redeploy, prima di testare la logica del fix).
+
+**Bugfix sessione 2026-07-05 (v2.1.5 → v2.1.7):**
+
+- **`wp_generate_attachment_metadata()` ora chiamato** (`class-watermark-job.php::process_batch_inner()`) — revert della decisione originale di saltarlo. Senza `_wp_attachment_metadata` in postmeta, le immagini prodotto WooCommerce non appaiono nel frontend (catalogo, categoria, pagina prodotto singola). Il file full-size esiste ed è servito (200 OK), ma i temi richiedono named size (`woocommerce_thumbnail`, `woocommerce_single`) che senza metadati non sono risolvibili. La chiamata è nel job AS asincrono — non impatta la velocità di upload percepita dall'utente. Bug scoperto testando il multidomain ma presente su **tutti** i siti Photolab (franz incluso).
+- **ImageMagick CLI fallback** (`class-watermark-processor.php`) — terzo engine dopo Imagick PHP e prima di GD. Auto-rileva `convert` a runtime via `exec('which convert')`/`shell_exec()`. Se presente, lo usa via `proc_open()` con array di argomenti (no shell injection). ~10-20× più veloce di GD per decode JPEG su foto grandi perché eseguito nativamente in C fuori da PHP. Su franz/palmbeach `convert` non è disponibile — cade silenziosamente su GD senza errori.
+- **Multidomain** — nuova estensione standalone (`../multidomain/`). Vedi `../multidomain/CLAUDE.md` per architettura completa. Zero modifiche al plugin base richieste. Gestisce: CRUD satelliti, upload chunked (10 file/chunk, Idempotency-Key), delete/reset remoto, test connessione.
 
 ---
 
