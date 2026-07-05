@@ -266,6 +266,24 @@ class Watermark_Job {
 					set_post_thumbnail( $product_id, (int) $attachment_id );
 				}
 
+				// Generate attachment metadata so WordPress/WooCommerce can
+				// serve named image sizes (woocommerce_thumbnail etc.). Without
+				// `_wp_attachment_metadata` in postmeta, product images don't
+				// render on the frontend shop/category/single-product pages.
+				//
+				// This was deliberately skipped before (~150ms saving per photo),
+				// but the trade-off breaks the core e-commerce use case. The
+				// watermark job runs async in background (Action Scheduler) so
+				// the user-facing upload speed is not affected.
+				$attach_file = get_attached_file( (int) $attachment_id );
+				if ( $attach_file && file_exists( $attach_file ) ) {
+					require_once ABSPATH . 'wp-admin/includes/image.php';
+					$meta = wp_generate_attachment_metadata( (int) $attachment_id, $attach_file );
+					if ( ! empty( $meta ) && ! is_wp_error( $meta ) ) {
+						wp_update_attachment_metadata( (int) $attachment_id, $meta );
+					}
+				}
+
 				// CAS watermarking → watermarked.
 				$finalised = $fsm->transition_photo(
 					$photo_id,
