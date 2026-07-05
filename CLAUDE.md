@@ -66,13 +66,13 @@ wp i18n make-pot photolab/ photolab/languages/photolab.pot --domain=photolab
 
 # Stato Attuale
 
-Versione plugin: **2.0.0** (DB schema **1.3.0**). v1.0.9 deployata in produzione su `news.neoagent.co`. v2.0.0 introduce **FSM + recovery (FASE 2 + 2.5)**, **watermark async via Action Scheduler (FASE 3)**, **multi-upload con rate limiting (FASE 4)**, **download guard + Idempotency-Key (FASE 5)**, **daily cleanup failsafe (FASE 6)** e **distributed lock opzionale (FASE 8)**, pronti localmente, non deployati.
+Versione plugin: **2.1.5** (DB schema **1.3.0**). Deployata e verificata live su `franz.santacruzfotolab.com` (sostituisce `news.neoagent.co`). v2.0.0+ introduce **FSM + recovery (FASE 2 + 2.5)**, **watermark async via Action Scheduler (FASE 3)**, **multi-upload con rate limiting (FASE 4)**, **download guard + Idempotency-Key (FASE 5)**, **daily cleanup failsafe (FASE 6)** e **distributed lock opzionale (FASE 8)** — tutte confermate funzionanti in produzione dopo la sessione di bugfix 2026-07-02/03 (vedi sezione "Bugfix sessione 2026-07" più sotto).
 
 **Decisioni architetturali critiche prese in produzione:**
 - Interactivity API **abbandonata** — `cdn.tailwindcss.com` iniettava `type="module"` dinamici che rompevano l'import map WP. CDN ora rimosso.
 - `wp_get_image_editor()` **non usato per watermark** — `get_image()` è `protected`, non accessibile dall'esterno.
-- `Cleanup_Scheduler::schedule()` **non chiamato in `activation_hook`** — Action Scheduler non è inizializzato in quel momento. Viene chiamato in `plugins_loaded`.
-- Watermark: `new \Imagick($path)` diretto oppure GD con `imagecreatefromjpeg/png/webp/gif`.
+- `Cleanup_Scheduler::init()`/`Recovery_Scheduler::init()` (registrazione hook) restano in `plugins_loaded`. **`schedule()`/`schedule_daily()` invece girano su `action_scheduler_init`** (non più inline su `plugins_loaded`) — chiamarle troppo presto nel bootstrap le fa fallire silenziosamente (`as_schedule_recurring_action()` ritorna `0`, nessuna eccezione). Vedi bugfix sessione 2026-07.
+- Watermark: `new \Imagick($path)` diretto oppure GD con `imagecreatefromjpeg/png/webp/gif`. GD ha un guard preventivo di memoria (stima `width×height×4×1.6` prima di allocare) e qualità JPEG/WebP dinamica in output (85/80/75 per >6MP/>2MP/meno) — aggiunti in sessione 2026-07, vedi sotto.
 - **Tailwind `hidden` override** — qualsiasi elemento con classe `flex` ignora l'attributo HTML `hidden`. Usare sempre `style.display = 'flex'/'none'` via JS (non `.hidden = true/false`). Già applicato a: modal watermark, `#loadMoreAlbumsButton`.
 - **Icona sidebar** — registrata come SVG base64 data URI in `class-admin.php` (`data:image/svg+xml;base64,...`), non come URL a file. Non usare `PHOTOLAB_PLUGIN_URL . 'assets/...'` per l'icona menu.
 
@@ -112,6 +112,23 @@ Versione plugin: **2.0.0** (DB schema **1.3.0**). v1.0.9 deployata in produzione
 - **HTTP 423 Locked** — secondo nodo riceve `album_locked` con messaggio "still being processed on another server. Please wait...". Distinto da 409 Conflict (CAS fail) per chiarezza semantica.
 - **Logger source `photolab-lock`** — acquire success `debug`, lock busy `info` (non warning: comportamento atteso multi-nodo), release `debug`, release fail `warning` (TTL libera comunque).
 - **Nessuna nuova dipendenza** — solo `wp_cache_*` + `get_transient`/`set_transient`. Plugin funziona identico in single-server senza Redis.
+
+---
+
+# Bugfix sessione 2026-07 (v2.1.2 → v2.1.5)
+
+Sei bug reali trovati e fixati su `franz.santacruzfotolab.com`, tutti verificati live (non solo `php -l`). Non reintrodurre nessuno dei pattern rotti sotto.
+
+- **Auto-delete foto scadute non funzionava** (`class-cleanup-scheduler.php::cleanup_expired_photos_inner()`) — tre cause distinte, tutte fixate insieme: (1) query joinava photos→albums per `album_name` invece del FK `album_id` — ora `album_id`-first con fallback `album_name` per righe legacy `NULL`; (2) gate `a.status = 'idle'` escludeva per sempre album mai tornati `idle` — ora `status IN ('idle', 'aborted')`, `aborted` è terminale e sicuro; (3) `expiration_date` scritta senza tempo esplicito (`DateTime::createFromFormat('Y-m-d', ...)`) finiva con l'ora corrente della request in tz PHP default, poi confrontata contro MySQL `NOW()` (tz server, +2h da UTC misurato su franz) — ora scrittura forzata `00:00:00 UTC` esplicito, lettura cron via `current_time('mysql', true)` invece di `NOW()`. Stesso fix di join applicato a `Album_Controller::delete_item_inner()` (stessa query fragile).
+- **Album restava bloccato in `watermarking` per sempre se l'ultima foto di un batch falliva** (`class-watermark-job.php::process_batch_inner()`) — un `throw $e` dentro il `catch`, dentro il `foreach`, usciva dall'intera funzione saltando sia le foto restanti del batch sia `maybe_finalise_album()`. Bottone Delete resta disabilitato finché l'album non è `idle`/`aborted` — quindi l'album diventava permanentemente non eliminabile da UI. Fix: eccezione raccolta, loop completato, `maybe_finalise_album()` chiamata sempre, rethrow una sola volta alla fine (AS continua a ritentare come prima).
+- **Retry giornaliero foto `failed` era dead code** (`class-state-machine.php`) — `Cleanup_Scheduler::retrigger_failed_photos()` (FASE 6 §6.1.3) chiamava CAS `failed → uploaded`, ma quella transizione non era nella whitelist `ALLOWED_TRANSITIONS['photo'][PHOTO_FAILED]` (solo `[PHOTO_WATERMARKING, PHOTO_DELETED]`). CAS falliva sempre, silenziosamente. Fix: `PHOTO_UPLOADED` aggiunto alla whitelist (richiesto perché `Watermark_Job` fa pickup solo via CAS `uploaded→watermarking`).
+- **Delete album senza `set_time_limit()`** (`class-album-controller.php::delete_item_inner()`) — loop di eliminazione massiva (2000+ foto) non estendeva il time limit per iterazione come già fanno upload/watermark. Fix: `set_time_limit(120)` per iterazione. Renderlo asincrono via AS job è una feature nuova, non un bugfix — vedi `roadmap_async_delete.md` nella root del progetto per i trigger che giustificherebbero costruirlo.
+- **`schedule_single()` mai controllato** (`class-upload-controller.php::enqueue_watermark_batch()`) — `WC()->queue()->schedule_single()` ritorna `0` su fallimento, mai eccezione. Non controllato → falso successo, album restava in `watermarking` con foto `uploaded` e zero job AS, nessun cron rileva questa combinazione specifica. Fix: check esplicito, `WP_Error` 500 al client su `0`.
+- **I tre cron ricorrenti (`photolab_daily_cleanup`, `photolab_recovery_scan`, `photolab_cleanup_expired_photos`) non venivano mai schedulati** — `as_schedule_recurring_action()` chiamata inline su `plugins_loaded` falliva silenziosamente (stesso bug-pattern del punto sopra: ritorna `0`, mai controllato). Causa: azioni *ricorrenti* create troppo presto nel bootstrap vengono rifiutate da Action Scheduler; azioni *singole* create più tardi nel ciclo request (es. dentro un handler REST) funzionano sempre. **Fix**: `Cleanup_Scheduler::schedule()`/`schedule_daily()` e `Recovery_Scheduler::schedule()` ora girano su `add_action('action_scheduler_init', ...)` invece che inline su `plugins_loaded`. `init()` (registrazione callback hook, non scrittura DB) resta su `plugins_loaded`, invariato. **Non richiamare mai `schedule()`/`schedule_daily()` fuori da `action_scheduler_init`.**
+
+**Miglioramenti GD (non bugfix, richiesti esplicitamente dopo confronto con un progetto simile):** `Watermark_Processor::apply()` path GD ora ha (1) guard preventivo di memoria — stima `width×height×4×1.6` prima di `imagecreatefrom*()`, fallisce con errore esplicito se supera la memoria residua, invece di rischiare OOM fatale dentro la chiamata di decode; (2) qualità JPEG/WebP dinamica in output (85/80/75 per pixel count >6M/>2M/meno) invece di 90 fisso, per contenere la dimensione file proporzionalmente alla risoluzione sorgente.
+
+**Versioning**: durante i redeploy manuali su franz, il bump di `PHOTOLAB_VERSION` (header + costante) si è dimostrato necessario per invalidare la cache e confermare che il codice nuovo gira davvero (verificato cercando la stringa versione nella pagina admin dopo ogni redeploy, prima di testare la logica del fix).
 
 ---
 
@@ -322,7 +339,7 @@ Options -Indexes
 | RC-3 | Stesso file caricato due volte nello stesso album | SHA256 + `UNIQUE KEY file_hash_album (file_hash, album_name)` — duplicato dentro stesso album → skip. Stesso file in album diversi è permesso. |
 | RC-4 | Delete album durante upload | DELETE REST verifica `status='idle'`; se `uploading` → 409 |
 | RC-5 | Term WC duplicato da chunk paralleli | Term creato solo in `/start`, `term_id` passato ai chunk come parametro |
-| RC-6 | Cleanup AS + DELETE REST stessa foto | Query cleanup filtra `album.status = 'idle'` via EXISTS subquery — salta album in `deleting` |
+| RC-6 | Cleanup AS + DELETE REST stessa foto | Query cleanup filtra `album.status IN ('idle','aborted')` via EXISTS subquery (join su `album_id`, fallback `album_name` per righe legacy) — salta album in `uploading`/`watermarking`/`deleting` |
 | RC-7 | Recovery cron vs upload lento ma vivo | Heartbeat 30s lato JS + refresh opportunistico nel `/chunk`. Soglie 5/10 min. |
 | RC-8 | Recovery scan vs DELETE admin contemporanei | Recovery CAS `WHERE status='uploading'`; DELETE CAS `WHERE status IN ('idle','aborted')`. Set disgiunti, no overlap. |
 | RC-9 | Reset `aborted→idle` vs nuovo `/start` | `/start` esegue CAS `idle→uploading`: dopo reset l'utente può ripartire. Sequenza forzata dal CAS. |
