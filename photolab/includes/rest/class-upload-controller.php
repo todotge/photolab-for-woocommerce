@@ -672,13 +672,14 @@ class Upload_Controller extends \WP_REST_Controller {
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
 		// Refresh heartbeat opportunistically — avoids stale aborts mid-batch.
+		// Status guard already passed in chunk_inner() (uploading || watermarking).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$wpdb->update(
 			$albums_table,
 			array( 'last_heartbeat' => current_time( 'mysql', true ) ),
-			array( 'id' => $job_id, 'status' => State_Machine::ALBUM_UPLOADING ),
+			array( 'id' => $job_id ),
 			array( '%s' ),
-			array( '%d', '%s' )
+			array( '%d' )
 		);
 
 		if ( empty( $_FILES['files'] ) ) {

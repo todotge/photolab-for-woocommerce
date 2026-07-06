@@ -139,18 +139,18 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
-		// Fast path — refresh heartbeat only when uploading + owner matches.
+		// Fast path — refresh heartbeat when uploading or watermarking.
+		// Omitting status filter: if the album exists + user owns it, the
+		// heartbeat is always meaningful. The slow path below distinguishes
+		// aborted from other non-active states for the client.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$updated = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE `{$albums_table}`
 				 SET last_heartbeat = %s
-				 WHERE id      = %d
-				   AND status  = %s
-				   AND user_id = %d",
+				 WHERE id = %d AND user_id = %d",
 				current_time( 'mysql', true ),
 				$job_id,
-				State_Machine::ALBUM_UPLOADING,
 				$user_id
 			)
 		);

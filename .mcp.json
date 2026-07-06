@@ -73,6 +73,20 @@
         "MYSQL_PASS": "5mDn+1Q7OUb#",
         "MYSQL_DB": "santacruzfotolab_franz"
       }
+    },
+    "mysql_neoagent": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "srv1467.hstgr.io",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "u804548507_ys2iP",
+        "MYSQL_PASS": "arg434&YD674.@ywdf",
+        "MYSQL_DB": "u804548507_LizTI"
+      }
     }
   }
 }
