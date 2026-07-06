@@ -190,7 +190,7 @@ class Album_Controller extends \WP_REST_Controller {
 					a.created_at,
 					COUNT(p.id) AS photo_count
 				FROM {$albums_table} a
-				LEFT JOIN {$photos_table} p ON p.album_name = a.album_name
+				LEFT JOIN {$photos_table} p ON p.album_id = a.id OR (p.album_id IS NULL AND p.album_name = a.album_name)
 				GROUP BY a.id
 				ORDER BY a.created_at DESC
 				LIMIT %d OFFSET %d",
@@ -463,19 +463,52 @@ class Album_Controller extends \WP_REST_Controller {
 			}
 		}
 
-		// Remove DB rows. Same album_id-first, album_name-fallback predicate as
-		// the SELECT above, so nothing selected for deletion above is skipped
-		// here.
+		// Atomic transaction: DELETE must succeed on both tables or none.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->query( 'START TRANSACTION' );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$wpdb->query(
+		$photos_ok = $wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$photos_table} WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )",
 				$id,
 				$album_name
 			)
 		);
+
+		if ( false === $photos_ok ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->query( 'ROLLBACK' );
+			Logger::error(
+				sprintf( 'Album_Controller::delete_item() — DELETE photos fallito: %s', $wpdb->last_error ),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_db_error',
+				__( 'Errore database durante eliminazione foto.', 'photolab' ),
+				array( 'status' => 500 )
+			);
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$wpdb->delete( $albums_table, array( 'id' => $id ), array( '%d' ) );
+		$albums_ok = $wpdb->delete( $albums_table, array( 'id' => $id ), array( '%d' ) );
+
+		if ( false === $albums_ok ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->query( 'ROLLBACK' );
+			Logger::error(
+				sprintf( 'Album_Controller::delete_item() — DELETE album fallito: %s', $wpdb->last_error ),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_db_error',
+				__( 'Errore database durante eliminazione album.', 'photolab' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->query( 'COMMIT' );
 
 		Logger::info(
 			sprintf( 'Album_Controller::delete_item() — completato per album "%s" (id: %d).', $album_name, $id ),

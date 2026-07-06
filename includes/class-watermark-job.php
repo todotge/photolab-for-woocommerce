@@ -180,6 +180,30 @@ class Watermark_Job {
 		$photos_table    = $wpdb->prefix . 'Photolab_photos';
 		$last_exception  = null;
 
+		// ponytail: register shutdown handler that CAS watermarking→failed on
+		// fatal errors (E_ERROR from memory_limit). try/catch cannot catch PHP
+		// fatals; this is the only way to mark the current photo as failed and
+		// avoid permanent stuck state. Raw SQL because State_Machine may not
+		// survive memory exhaustion.
+		$current_photo_id = 0;
+		register_shutdown_function(
+			function () use ( &$current_photo_id ) {
+				$error = error_get_last();
+				if ( ! $error || ! in_array( $error['type'], array( E_ERROR, E_CORE_ERROR, E_USER_ERROR ), true ) || $current_photo_id <= 0 ) {
+					return;
+				}
+				global $wpdb;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+				$wpdb->update(
+					$wpdb->prefix . 'Photolab_photos',
+					array( 'photo_status' => 'failed' ),
+					array( 'id' => $current_photo_id, 'photo_status' => 'watermarking' ),
+					array( '%s' ),
+					array( '%d', '%s' )
+				);
+			}
+		);
+
 		foreach ( $photo_ids as $photo_id ) {
 			if ( function_exists( 'set_time_limit' ) ) {
 				set_time_limit( 120 );
@@ -221,6 +245,10 @@ class Watermark_Job {
 				);
 				continue;
 			}
+
+			// Track for shutdown handler — set AFTER CAS so we only try to
+			// recover photos actually in `watermarking` state.
+			$current_photo_id = $photo_id;
 
 			try {
 				$photo_name = (string) $photo->photo_name;
@@ -283,6 +311,22 @@ class Watermark_Job {
 						wp_update_attachment_metadata( (int) $attachment_id, $meta );
 					}
 				}
+
+				// ponytail: flush Imagick internal caches that accumulate across
+				// loop iterations. Each photo leaks ~80-100MB of Imagick pixel
+				// cache, hitting memory_limit by photo 2-3 (confirmed live:
+				// 19/68 batches failed on neoagent, always at photo 2-3).
+				if ( class_exists( '\Imagick' ) && file_exists( $wm_full_path ) ) {
+					try {
+						$flush = new \Imagick( $wm_full_path );
+						$flush->clear();
+						$flush->destroy();
+					} catch ( \Throwable ) {
+						// Best-effort — watermark file was already written.
+					}
+					unset( $flush );
+				}
+				gc_collect_cycles();
 
 				// CAS watermarking → watermarked.
 				$finalised = $fsm->transition_photo(

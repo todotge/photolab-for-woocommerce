@@ -35,11 +35,11 @@ class Recovery_Scheduler {
 	const HOOK = 'photolab_recovery_scan';
 
 	/**
-	 * Recovery cadence in seconds (15 min).
+	 * Recovery cadence in seconds (5 min).
 	 *
 	 * @var int
 	 */
-	const INTERVAL = 900;
+	const INTERVAL = 300;
 
 	/**
 	 * Maximum rows touched per run — protects against query storms even on
@@ -113,7 +113,7 @@ class Recovery_Scheduler {
 		}
 
 		Logger::info(
-			sprintf( 'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 15 min (action_id=%d).', $action_id ),
+			sprintf( 'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 5 min (action_id=%d).', $action_id ),
 			array( 'source' => 'photolab-recovery' )
 		);
 	}
@@ -214,54 +214,58 @@ class Recovery_Scheduler {
 
 		if ( empty( $stuck ) ) {
 			Logger::info( 'Recovery_Scheduler::scan_and_recover — nessun album bloccato.', $context );
-			return;
-		}
-
-		Logger::warning(
-			sprintf( 'Recovery_Scheduler::scan_and_recover — %d album candidati ad abort.', count( $stuck ) ),
-			$context
-		);
-
-		$fsm       = new State_Machine();
-		$aborted   = 0;
-		$now_mysql = current_time( 'mysql', true );
-
-		foreach ( $stuck as $row ) {
-			$album_id = (int) $row->id;
-
-			$transitioned = $fsm->transition_album(
-				$album_id,
-				State_Machine::ALBUM_UPLOADING,
-				State_Machine::ALBUM_ABORTED,
-				array( 'aborted_at' => $now_mysql )
-			);
-
-			if ( ! $transitioned ) {
-				// Race lost — somebody else moved the row first. Fine.
-				continue;
-			}
-
-			++$aborted;
-
+		} else {
 			Logger::warning(
-				sprintf(
-					'Recovery_Scheduler — album abortito id=%d name="%s".',
-					$album_id,
-					(string) $row->album_name
-				),
+				sprintf( 'Recovery_Scheduler::scan_and_recover — %d album candidati ad abort.', count( $stuck ) ),
 				$context
 			);
 
-			$snapshot_path = (string) ( $row->watermark_snapshot ?? '' );
-			if ( '' !== $snapshot_path ) {
-				$this->remove_snapshot_safely( $snapshot_path, $album_id, $context );
+			$fsm       = new State_Machine();
+			$aborted   = 0;
+			$now_mysql = current_time( 'mysql', true );
+
+			foreach ( $stuck as $row ) {
+				$album_id = (int) $row->id;
+
+				$transitioned = $fsm->transition_album(
+					$album_id,
+					State_Machine::ALBUM_UPLOADING,
+					State_Machine::ALBUM_ABORTED,
+					array( 'aborted_at' => $now_mysql )
+				);
+
+				if ( ! $transitioned ) {
+					continue;
+				}
+
+				++$aborted;
+
+				Logger::warning(
+					sprintf(
+						'Recovery_Scheduler — album abortito id=%d name="%s".',
+						$album_id,
+						(string) $row->album_name
+					),
+					$context
+				);
+
+				$snapshot_path = (string) ( $row->watermark_snapshot ?? '' );
+				if ( '' !== $snapshot_path ) {
+					$this->remove_snapshot_safely( $snapshot_path, $album_id, $context );
+				}
 			}
+
+			Logger::info(
+				sprintf( 'Recovery_Scheduler::scan_and_recover — completato. Aborted: %d.', $aborted ),
+				$context
+			);
 		}
 
-		Logger::info(
-			sprintf( 'Recovery_Scheduler::scan_and_recover — completato. Aborted: %d.', $aborted ),
-			$context
-		);
+		// §6.1.2 + §6.1.3 — Recover watermark-stuck photos every 5 min instead
+		// of waiting 24h for the daily cleanup sweep.
+		$cleanup = new Cleanup_Scheduler();
+		$cleanup->recover_stuck_watermarking_photos( $context );
+		$cleanup->retrigger_failed_photos( $context );
 	}
 
 	/**

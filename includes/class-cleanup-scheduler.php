@@ -678,15 +678,16 @@ class Cleanup_Scheduler {
 	 * Runs once every 24 hours and chains:
 	 *
 	 *   §6.1.1 — flag stuck `photolab_watermark_batch` AS jobs (>1h in-progress)
-	 *   §6.1.2 — re-trigger photos stuck in `watermarking` (>1h since update)
-	 *   §6.1.3 — retry `failed` photos under retry budget on still-active albums
 	 *   §6.1.4 — purge orphaned `_transient_photolab_idempotent_*` rows
 	 *   §6.2   — log orphan files / orphan photo rows for review
+	 *
+	 * §6.1.2 (stuck watermarking photos) and §6.1.3 (failed photo retry) are
+	 * handled by Recovery_Scheduler every 5 min — not duplicated here.
 	 *
 	 * Idempotent: every step checks current state with CAS or COUNT(*) before
 	 * mutating data. Failures in one step do not block subsequent steps.
 	 *
-	 * Coexists with `photolab_recovery_scan` (15 min, FASE 2.5): the recovery
+	 * Coexists with `photolab_recovery_scan` (5 min, FASE 2.5): the recovery
 	 * scan only ever moves albums `uploading → aborted`; this job never touches
 	 * `uploading` albums or `aborted` albums for state changes — only reads.
 	 *
@@ -726,14 +727,11 @@ class Cleanup_Scheduler {
 		);
 
 		$summary = array(
-			'stuck_jobs'         => 0,
-			'stuck_photos_reset' => 0,
-			'failed_retriggered' => 0,
-			'failed_exhausted'   => 0,
-			'transients_purged'  => 0,
-			'orphan_files'       => 0,
-			'orphan_photos'      => 0,
-			'logs_deleted'       => 0,
+			'stuck_jobs'        => 0,
+			'transients_purged' => 0,
+			'orphan_files'      => 0,
+			'orphan_photos'     => 0,
+			'logs_deleted'      => 0,
 		);
 
 		try {
@@ -745,25 +743,7 @@ class Cleanup_Scheduler {
 			);
 		}
 
-		try {
-			$summary['stuck_photos_reset'] = $this->recover_stuck_watermarking_photos( $context );
-		} catch ( \Throwable $e ) {
-			Logger::error(
-				sprintf( 'run_daily_cleanup — §6.1.2 eccezione: %s', $e->getMessage() ),
-				$context
-			);
-		}
-
-		try {
-			[ $retriggered, $exhausted ] = $this->retrigger_failed_photos( $context );
-			$summary['failed_retriggered'] = $retriggered;
-			$summary['failed_exhausted']   = $exhausted;
-		} catch ( \Throwable $e ) {
-			Logger::error(
-				sprintf( 'run_daily_cleanup — §6.1.3 eccezione: %s', $e->getMessage() ),
-				$context
-			);
-		}
+		// §6.1.2 + §6.1.3 moved to Recovery_Scheduler (every 5 min).
 
 		try {
 			$summary['transients_purged'] = $this->cleanup_idempotency_transients( $context );
@@ -800,12 +780,9 @@ class Cleanup_Scheduler {
 
 		Logger::info(
 			sprintf(
-				'Cleanup_Scheduler::run_daily_cleanup() — end (%ds). Stuck jobs: %d. Stuck photos reset: %d. Retriggered: %d. Exhausted: %d. Transients purged: %d. Orphan files: %d. Orphan photos: %d. Logs deleted: %d.',
+				'Cleanup_Scheduler::run_daily_cleanup() — end (%ds). Stuck AS jobs: %d. Transients purged: %d. Orphan files: %d. Orphan photos: %d. Logs deleted: %d.',
 				$elapsed,
 				$summary['stuck_jobs'],
-				$summary['stuck_photos_reset'],
-				$summary['failed_retriggered'],
-				$summary['failed_exhausted'],
 				$summary['transients_purged'],
 				$summary['orphan_files'],
 				$summary['orphan_photos'],
@@ -943,7 +920,7 @@ class Cleanup_Scheduler {
 	 * @param array $context Logger context.
 	 * @return int Number of photos that were CAS-ed back to `failed`.
 	 */
-	private function recover_stuck_watermarking_photos( array $context ): int {
+	public function recover_stuck_watermarking_photos( array $context ): int {
 		global $wpdb;
 
 		$photos_table  = $wpdb->prefix . 'Photolab_photos';
@@ -1046,7 +1023,7 @@ class Cleanup_Scheduler {
 	 * @param array $context Logger context.
 	 * @return array{0:int,1:int} [retriggered, exhausted].
 	 */
-	private function retrigger_failed_photos( array $context ): array {
+	public function retrigger_failed_photos( array $context ): array {
 		global $wpdb;
 
 		$photos_table = $wpdb->prefix . 'Photolab_photos';
