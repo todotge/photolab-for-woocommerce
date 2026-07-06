@@ -31,6 +31,7 @@ class Activator {
 	 * Verifies system requirements, installs the DB schema, creates upload
 	 * directories, and writes .htaccess protection files.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public static function activate(): void {

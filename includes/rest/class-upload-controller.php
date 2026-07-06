@@ -37,6 +37,7 @@ class Upload_Controller extends \WP_REST_Controller {
 	/**
 	 * Register routes.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_routes(): void {
@@ -100,6 +101,7 @@ class Upload_Controller extends \WP_REST_Controller {
 	/**
 	 * Check that the current user is an admin.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return true|\WP_Error
 	 */

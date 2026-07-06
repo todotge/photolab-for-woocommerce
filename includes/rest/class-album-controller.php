@@ -37,6 +37,7 @@ class Album_Controller extends \WP_REST_Controller {
 	/**
 	 * Register routes.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_routes(): void {
@@ -90,6 +91,7 @@ class Album_Controller extends \WP_REST_Controller {
 	/**
 	 * Check that the current user is an admin.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return true|\WP_Error
 	 */
@@ -115,6 +117,7 @@ class Album_Controller extends \WP_REST_Controller {
 	 * Returns a paginated list of albums from wp_Photolab_albums, with the
 	 * photo count for each album joined from wp_Photolab_photos.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -247,6 +250,7 @@ class Album_Controller extends \WP_REST_Controller {
 	 * Deletes an album and all associated photos, WC products, Media Library
 	 * attachments, and physical files from disk. Only allowed when status = idle (RC-4).
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */

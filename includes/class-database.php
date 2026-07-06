@@ -38,6 +38,7 @@ class Database {
 	 * Idempotent: existing tables are altered to match the schema without data
 	 * loss. Missing tables are created from scratch.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function install(): void {
@@ -131,6 +132,7 @@ class Database {
 	/**
 	 * Return the currently installed DB schema version.
 	 *
+	 * @since 2.0.0
 	 * @return string Installed version string, or empty string if not set.
 	 */
 	public function get_version(): string {
@@ -140,6 +142,7 @@ class Database {
 	/**
 	 * Persist the given schema version to the database.
 	 *
+	 * @since 2.0.0
 	 * @param string $version Version string to store.
 	 * @return void
 	 */
@@ -153,6 +156,7 @@ class Database {
 	 * Called on every `plugins_loaded` to pick up schema changes after plugin
 	 * updates without requiring manual re-activation.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function maybe_update(): void {
