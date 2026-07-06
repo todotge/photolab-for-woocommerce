@@ -22,6 +22,7 @@ class Admin {
 	/**
 	 * Registers all WordPress hooks for the admin layer.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function init(): void {
@@ -38,6 +39,7 @@ class Admin {
 	/**
 	 * Register the Photolab top-level admin menu page.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_menu(): void {
@@ -66,6 +68,7 @@ class Admin {
 	 * Tailwind loaded from local build (assets/css/admin.css) — no CDN.
 	 *
 	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook_suffix ): void {
@@ -161,6 +164,7 @@ class Admin {
 	/**
 	 * Render the Photolab admin page.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function render_page(): void {

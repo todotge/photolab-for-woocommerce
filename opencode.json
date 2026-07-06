@@ -1,0 +1,105 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "references": {
+    "useful-connected-memory": {
+      "path": "/home/luke/.claude/projects/-media-luke-TODOT-WorkInProgress-photolab/memory",
+      "description": "Useful structured memory builded by claude-code for photolab plugin"
+    },
+    "wordpress-documentation": {
+      "path": "/media/luke/TODOT/WorkInProgress/photolab/.agents/skills",
+      "description": "All folders starting with wp contain instructions regarding based core function, class, and hook references during plugin development"
+    },
+    "woocommerce-docs": {
+      "path": "/media/luke/TODOT/WorkInProgress/photolab/.agents/skills",
+      "description": "All folders starting with woocommerce WooCommerce API, hooks, class references, and store customization"
+    },
+    "graphify": {
+      "path": "./graphify-out",
+      "description": "Use for project architecture, knowledge graph, and codebase relationships"
+    },
+    "multidomain-extension": {
+      "path": "/media/luke/TODOT/WorkInProgress/photolab/multidomain",
+      "description": "multidomain extension plugin for photolab"
+    },
+    "photolab-pro-extension": {
+      "path": "/media/luke/TODOT/WorkInProgress/photolab/photolabPro",
+      "description": "Pro extension plugin for photolab"
+    },
+    "wp-core": {
+      "path": "/media/luke/TODOT/Downloads/wordpress",
+      "description": "Use for WordPress core function, class, and hook references during plugin development. Actual WP 6.8.1 source code (wp-includes, wp-admin)."
+    }
+  },
+  "mcp": {
+    "openmemory": {
+      "type": "remote",
+      "url": "http://localhost:8765/mcp/openmemory/sse/user"
+    },
+    "mysql_aidica": {
+      "type": "local",
+      "command": ["npx", "-y", "@benborla29/mcp-server-mysql"],
+      "environment": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_aidica",
+        "MYSQL_PASS": "cdO_o{{Ghmin",
+        "MYSQL_DB": "santacruzfotolab_aidica_photo_seller"
+      }
+    },
+    "mysql_friends": {
+      "type": "local",
+      "command": ["npx", "-y", "@benborla29/mcp-server-mysql"],
+      "environment": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_friendsoftheocean"
+      }
+    },
+    "mysql_kontraola": {
+      "type": "local",
+      "command": ["npx", "-y", "@benborla29/mcp-server-mysql"],
+      "environment": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_kontraola"
+      }
+    },
+    "mysql_santacruzfotolab": {
+      "type": "local",
+      "command": ["npx", "-y", "@benborla29/mcp-server-mysql"],
+      "environment": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_wp_a0il7"
+      }
+    },
+    "mysql_franz": {
+      "type": "local",
+      "command": ["npx", "-y", "@benborla29/mcp-server-mysql"],
+      "environment": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_franz"
+      }
+    },
+    "mysql_neoagent": {
+      "type": "local",
+      "command": ["npx", "-y", "@benborla29/mcp-server-mysql"],
+      "environment": {
+        "MYSQL_HOST": "srv1467.hstgr.io",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "u804548507_ys2iP",
+        "MYSQL_PASS": "arg434&YD674.@ywdf",
+        "MYSQL_DB": "u804548507_LizTI"
+      }
+    }
+  }
+}

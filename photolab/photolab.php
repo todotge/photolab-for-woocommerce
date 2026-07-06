@@ -77,6 +77,7 @@ add_filter(
  * Checks WooCommerce is active before initialising any Photolab functionality.
  * Shows an admin notice and bails early if WC is missing.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_plugins_loaded(): void {
@@ -154,6 +155,7 @@ add_action( 'plugins_loaded', __NAMESPACE__ . '\\photolab_plugins_loaded' );
 /**
  * Register all REST API routes under namespace photolab/v1.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_register_rest_routes(): void {
@@ -175,6 +177,7 @@ function photolab_register_rest_routes(): void {
  * Checks key runtime conditions: directory protection, image engine, WC HPOS
  * compatibility, and autoloaded options. Results are written to the WC log.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_log_security_audit(): void {
@@ -233,6 +236,7 @@ function photolab_log_security_audit(): void {
 /**
  * Admin notice shown when WooCommerce is not active.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_notice_wc_missing(): void {
