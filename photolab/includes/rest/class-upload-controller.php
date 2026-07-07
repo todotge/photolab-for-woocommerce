@@ -972,30 +972,39 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 		}
 
-		$action_id = WC()->queue()->schedule_single(
-			time(),
-			'photolab_watermark_batch',
-			array(
-				'album_id'  => $album_id,
-				'photo_ids' => $photo_ids,
-			),
-			"photolab_album_{$album_id}"
-		);
-
-		// WC_Queue_Interface::schedule_single() returns 0 on failure (never
-		// throws). Left unchecked, the album sits in 'watermarking' with its
-		// photos still 'uploaded' and no AS job ever claims them — no cron
-		// covers that combination (daily cleanup §6.1.2 only rescues photos
-		// already claimed, i.e. photo_status='watermarking').
-		if ( ! $action_id ) {
-			Logger::error(
-				sprintf(
-					'Upload_Controller::enqueue_watermark_batch — schedule_single fallito album=%d photos=%d.',
-					$album_id,
-					count( $photo_ids )
+		// ponytail: batches of 2 to stay within AS 300s HTTP timeout.
+		$batch_size = (int) apply_filters( 'photolab_watermark_batch_size', 2 );
+		$last_error = null;
+		foreach ( array_chunk( $photo_ids, $batch_size ) as $chunk ) {
+			$action_id = WC()->queue()->schedule_single(
+				time(),
+				'photolab_watermark_batch',
+				array(
+					'album_id'  => $album_id,
+					'photo_ids' => $chunk,
 				),
-				$context
+				"photolab_album_{$album_id}"
 			);
+
+			// WC_Queue_Interface::schedule_single() returns 0 on failure (never
+			// throws). Left unchecked, the album sits in 'watermarking' with its
+			// photos still 'uploaded' and no AS job ever claims them — no cron
+			// covers that combination (daily cleanup §6.1.2 only rescues photos
+			// already claimed, i.e. photo_status='watermarking').
+			if ( ! $action_id ) {
+				Logger::error(
+					sprintf(
+						'Upload_Controller::enqueue_watermark_batch — schedule_single fallito album=%d photos=%d.',
+						$album_id,
+						count( $chunk )
+					),
+					$context
+				);
+				$last_error = $chunk;
+			}
+		}
+
+		if ( null !== $last_error ) {
 			return new \WP_Error(
 				'photolab_enqueue_failed',
 				__( 'Unable to enqueue watermark job. Please try again.', 'photolab' ),
@@ -1003,7 +1012,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 		}
 
-		// Dispatch AS queue so the batch processes immediately (not waiting for WP-Cron).
+		// Dispatch AS queue so the first batch processes immediately (not waiting for WP-Cron).
 		// No race — AS uses a process lock to prevent concurrent runs.
 		if ( class_exists( '\ActionScheduler_QueueRunner' ) ) {
 			\ActionScheduler_QueueRunner::instance()->maybe_dispatch_async_request();
@@ -1011,10 +1020,10 @@ class Upload_Controller extends \WP_REST_Controller {
 
 		Logger::info(
 			sprintf(
-				'Upload_Controller::enqueue_watermark_batch — album=%d photos=%d action_id=%d.',
+				'Upload_Controller::enqueue_watermark_batch — album=%d photos=%d batch_size=%d.',
 				$album_id,
 				count( $photo_ids ),
-				(int) $action_id
+				$batch_size
 			),
 			$context
 		);
