@@ -1493,25 +1493,29 @@ class Cleanup_Scheduler {
 			return;
 		}
 
-		$action_id = WC()->queue()->schedule_single(
-			time(),
-			self::WATERMARK_HOOK,
-			array(
-				'album_id'  => $album_id,
-				'photo_ids' => array_values( $photo_ids ),
-			),
-			"photolab_album_{$album_id}"
-		);
+		// ponytail: batches of 2 to stay within AS 300s HTTP timeout.
+		$batch_size = (int) apply_filters( 'photolab_watermark_batch_size', 2 );
+		foreach ( array_chunk( $photo_ids, $batch_size ) as $chunk ) {
+			$action_id = WC()->queue()->schedule_single(
+				time(),
+				self::WATERMARK_HOOK,
+				array(
+					'album_id'  => $album_id,
+					'photo_ids' => array_values( $chunk ),
+				),
+				"photolab_album_{$album_id}"
+			);
 
-		Logger::info(
-			sprintf(
-				'enqueue_watermark_retry — album=%d photos=%d action_id=%d.',
-				$album_id,
-				count( $photo_ids ),
-				(int) $action_id
-			),
-			$context
-		);
+			Logger::info(
+				sprintf(
+					'enqueue_watermark_retry — album=%d photos=%d action_id=%d.',
+					$album_id,
+					count( $chunk ),
+					(int) $action_id
+				),
+				$context
+			);
+		}
 	}
 
 	/**
