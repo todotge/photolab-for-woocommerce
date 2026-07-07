@@ -83,9 +83,16 @@ class Watermark_Processor {
 					$watermark->destroy();
 				}
 
-				// ponytail: Imagick default quality = 100 (slow writes + huge files).
-				// GD path already sets 75-85 based on pixel count.
-				$imagick->setImageCompressionQuality( 85 );
+				// ponytail: preserve original format (JPEG→lossy, PNG/GIF→lossless).
+				$source_format = strtolower( $imagick->getImageFormat() );
+				$is_lossy      = in_array( $source_format, array( 'jpeg', 'jpg', 'webp' ), true );
+
+				$imagick->setImageFormat( $source_format );
+				if ( $is_lossy ) {
+					$imagick->setImageCompression( \Imagick::COMPRESSION_JPEG );
+					$imagick->setImageCompressionQuality( 75 );
+					$imagick->setInterlaceScheme( \Imagick::INTERLACE_NO );
+				}
 				$imagick->stripImage();
 				$imagick->writeImage( $dest_path );
 				$imagick->destroy();
