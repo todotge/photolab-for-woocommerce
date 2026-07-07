@@ -203,15 +203,27 @@ class Recovery_Scheduler {
 			)
 		);
 
-		if ( '' !== (string) $wpdb->last_error ) {
-			Logger::error(
-				'Recovery_Scheduler::scan_and_recover — query DB fallita: ' . $wpdb->last_error,
-				$context
-			);
-			return;
+		// G1 — Recover albums stuck in `deleting` for more than 1 hour.
+		// ponytail: uses created_at as proxy; CAS fails if delete still running.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$stuck_deleting = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, album_name, watermark_snapshot
+				 FROM `{$albums_table}`
+				 WHERE status = %s
+				   AND created_at < (UTC_TIMESTAMP() - INTERVAL 1 HOUR)
+				 LIMIT %d",
+				State_Machine::ALBUM_DELETING,
+				self::BATCH_SIZE
+			)
+		);
+
+		// Merge deleting into stuck for unified processing.
+		if ( ! empty( $stuck_deleting ) ) {
+			$stuck = array_merge( (array) $stuck, (array) $stuck_deleting );
 		}
 
-		if ( empty( $stuck ) ) {
+		if ( '' !== (string) $wpdb->last_error ) {
 			Logger::info( 'Recovery_Scheduler::scan_and_recover — nessun album bloccato.', $context );
 		} else {
 			Logger::warning(
@@ -234,6 +246,16 @@ class Recovery_Scheduler {
 				);
 
 				if ( ! $transitioned ) {
+					// ponytail: also recover albums stuck in `deleting`.
+					$transitioned = $fsm->transition_album(
+						$album_id,
+						State_Machine::ALBUM_DELETING,
+						State_Machine::ALBUM_ABORTED,
+						array( 'aborted_at' => $now_mysql )
+					);
+				}
+
+				if ( ! $transitioned ) {
 					continue;
 				}
 
@@ -247,6 +269,9 @@ class Recovery_Scheduler {
 					),
 					$context
 				);
+
+				// Clean up stale price option (G3).
+				delete_option( "photolab_album_{$album_id}_price" );
 
 				$snapshot_path = (string) ( $row->watermark_snapshot ?? '' );
 				if ( '' !== $snapshot_path ) {
@@ -265,6 +290,15 @@ class Recovery_Scheduler {
 		$cleanup = new Cleanup_Scheduler();
 		$cleanup->recover_stuck_watermarking_photos( $context );
 		$cleanup->retrigger_failed_photos( $context );
+
+		// P1 — Re-enqueue watermark for uploaded photos on aborted albums.
+		$cleanup->recover_uploaded_on_aborted( $context );
+
+		// P2 — Auto-settle albums where all photos are terminal.
+		$cleanup->auto_settle_albums( $context );
+
+		// P4 — Delete stale failed photos on idle/aborted albums (>7 days).
+		$cleanup->delete_stale_failed_photos( $context );
 	}
 
 	/**
