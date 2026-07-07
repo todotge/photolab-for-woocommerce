@@ -120,6 +120,12 @@ class Admin {
 			)
 		);
 
+		// Trigger AS watermark batch processing — not blocking, no race.
+		// Mirrors WooCommerce admin behavior since WC 3.9+.
+		if ( class_exists( '\ActionScheduler_QueueRunner' ) ) {
+			\ActionScheduler_QueueRunner::instance()->maybe_dispatch_async_request();
+		}
+
 		Logger::info( 'Admin::enqueue_assets() — asset caricati.', array( 'source' => 'photolab-admin' ) );
 	}
 
