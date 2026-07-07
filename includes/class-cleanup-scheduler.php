@@ -1548,4 +1548,235 @@ class Cleanup_Scheduler {
 
 		return 0;
 	}
+
+	// =========================================================================
+	// P1 — Recover uploaded photos on aborted albums (continuous flow)
+	// =========================================================================
+
+	/**
+	 * Re-enqueue watermark batches for uploaded photos on aborted albums.
+	 *
+	 * When Recovery_Scheduler aborts an album, photos already on disk and
+	 * in the DB as WC products would otherwise remain unwatermarked forever.
+	 * This method enqueues watermark batches for them so the Watermark_Job
+	 * can finish the work even though the album was aborted.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array $context Logger context.
+	 * @return int Number of albums with re-enqueued batches.
+	 */
+	public function recover_uploaded_on_aborted( array $context ): int {
+		global $wpdb;
+
+		$photos_table = $wpdb->prefix . 'Photolab_photos';
+		$albums_table = $wpdb->prefix . 'Photolab_albums';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.id, p.album_id
+				 FROM `{$photos_table}` p
+				 INNER JOIN `{$albums_table}` a ON a.id = p.album_id
+				 WHERE p.photo_status = %s
+				   AND a.status       = %s
+				 LIMIT 500",
+				State_Machine::PHOTO_UPLOADED,
+				State_Machine::ALBUM_ABORTED
+			)
+		);
+
+		if ( $wpdb->last_error ) {
+			Logger::error( sprintf( 'recover_uploaded_on_aborted — SQL error: %s', $wpdb->last_error ), $context );
+			return 0;
+		}
+
+		if ( empty( $rows ) ) {
+			return 0;
+		}
+
+		$by_album = array();
+		foreach ( $rows as $row ) {
+			$by_album[ (int) $row->album_id ][] = (int) $row->id;
+		}
+
+		$count = 0;
+		foreach ( $by_album as $album_id => $photo_ids ) {
+			if ( $this->is_album_job_pending( $album_id ) ) {
+				continue;
+			}
+			$this->enqueue_watermark_retry( $album_id, $photo_ids, $context );
+			++$count;
+		}
+
+		Logger::info(
+			sprintf( 'recover_uploaded_on_aborted — %d album con foto re-enqueued.', $count ),
+			$context
+		);
+
+		return $count;
+	}
+
+	// =========================================================================
+	// P2 — Auto-settle albums when all photos are terminal
+	// =========================================================================
+
+	/**
+	 * Settle albums to idle when every photo is watermarked or failed.
+	 *
+	 * Covers both `watermarking` (after maybe_finalise_album misses a batch)
+	 * and `aborted` (after P1 recovery finishes processing the photos).
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array $context Logger context.
+	 * @return int Number of albums settled.
+	 */
+	public function auto_settle_albums( array $context ): int {
+		global $wpdb;
+
+		$photos_table = $wpdb->prefix . 'Photolab_photos';
+		$albums_table = $wpdb->prefix . 'Photolab_albums';
+
+		// Albums in watermarking or aborted with zero non-terminal photos.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT a.id, a.status, a.watermark_snapshot
+				 FROM `{$albums_table}` a
+				 WHERE a.status IN (%s, %s)
+				   AND 0 = (
+				       SELECT COUNT(*) FROM `{$photos_table}` p
+				       WHERE p.album_id = a.id
+				         AND p.photo_status IN (%s, %s)
+				   )
+				 LIMIT 100",
+				State_Machine::ALBUM_WATERMARKING,
+				State_Machine::ALBUM_ABORTED,
+				State_Machine::PHOTO_UPLOADED,
+				State_Machine::PHOTO_WATERMARKING
+			)
+		);
+
+		if ( $wpdb->last_error ) {
+			Logger::error( sprintf( 'auto_settle_albums — SQL error: %s', $wpdb->last_error ), $context );
+			return 0;
+		}
+
+		if ( empty( $rows ) ) {
+			return 0;
+		}
+
+		$fsm    = new State_Machine();
+		$settled = 0;
+
+		foreach ( $rows as $row ) {
+			$album_id     = (int) $row->id;
+			$from         = (string) $row->status;
+			$snapshot     = (string) ( $row->watermark_snapshot ?? '' );
+
+			$ok = $fsm->transition_album(
+				$album_id,
+				$from,
+				State_Machine::ALBUM_IDLE,
+				$snapshot !== '' ? array( 'watermark_snapshot' => null ) : array()
+			);
+			if ( $ok ) {
+				++$settled;
+				// Clean up watermark snapshot file when settling.
+				if ( $snapshot !== '' && file_exists( $snapshot ) ) {
+					$upload      = wp_upload_dir();
+					$assets_dir  = trailingslashit( $upload['basedir'] ) . 'Photolab/assets/';
+					$real_snap   = realpath( $snapshot );
+					$real_assets = realpath( $assets_dir );
+					if ( $real_snap !== false && $real_assets !== false
+						&& str_starts_with( $real_snap, $real_assets )
+					) {
+						// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+						@unlink( $snapshot );
+					}
+				}
+				delete_option( "photolab_album_{$album_id}_price" );
+				Logger::info(
+					sprintf( 'auto_settle_albums — album=%d %s→idle.', $album_id, $from ),
+					$context
+				);
+			}
+		}
+
+		if ( $settled > 0 ) {
+			Logger::info( sprintf( 'auto_settle_albums — %d album setted.', $settled ), $context );
+		}
+
+		return $settled;
+	}
+
+	// =========================================================================
+	// P4 — Dead letter: auto-delete failed photos on idle albums (7+ days)
+	// =========================================================================
+
+	/**
+	 * Delete WC products and photo rows for photos stuck in failed status
+	 * for more than 7 days on settled (idle/aborted) albums.
+	 *
+	 * These photos have exhausted their retry budget and will never recover.
+	 * Keeping them just bloats the DB and leaves orphan published products.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array $context Logger context.
+	 * @return int Number of deleted photos.
+	 */
+	public function delete_stale_failed_photos( array $context ): int {
+		global $wpdb;
+
+		$photos_table = $wpdb->prefix . 'Photolab_photos';
+		$albums_table = $wpdb->prefix . 'Photolab_albums';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.id, p.wc_product_id
+				 FROM `{$photos_table}` p
+				 INNER JOIN `{$albums_table}` a ON a.id = p.album_id
+				 WHERE p.photo_status = %s
+				   AND a.status       IN (%s, %s)
+				   AND p.updated_at   < (UTC_TIMESTAMP() - INTERVAL 7 DAY)
+				 LIMIT 500",
+				State_Machine::PHOTO_FAILED,
+				State_Machine::ALBUM_IDLE,
+				State_Machine::ALBUM_ABORTED
+			)
+		);
+
+		if ( $wpdb->last_error ) {
+			Logger::error( sprintf( 'delete_stale_failed_photos — SQL error: %s', $wpdb->last_error ), $context );
+			return 0;
+		}
+
+		if ( empty( $rows ) ) {
+			return 0;
+		}
+
+		$deleted = 0;
+		foreach ( $rows as $row ) {
+			$product_id = (int) $row->wc_product_id;
+			if ( $product_id > 0 ) {
+				wp_delete_post( $product_id, true );
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->delete( $photos_table, array( 'id' => (int) $row->id ), array( '%d' ) );
+			// Clean up orphan watermark retry counters (G2).
+			delete_option( "photolab_watermark_retry_{$row->id}" );
+			delete_option( "photolab_watermark_notified_{$row->id}" );
+			++$deleted;
+		}
+
+		Logger::info(
+			sprintf( 'delete_stale_failed_photos — %d foto eliminate.', $deleted ),
+			$context
+		);
+
+		return $deleted;
+	}
 }

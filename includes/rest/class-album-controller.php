@@ -745,6 +745,59 @@ class Album_Controller extends \WP_REST_Controller {
 		}
 	}
 
+	/**
+	 * Delete WC products and photo rows for all non-watermarked album photos.
+	 *
+	 * Called when resetting from `watermarking` to `idle` to prevent orphan
+	 * WC products that were created by chunks but never watermarked.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param int    $album_id   Album DB id.
+	 * @param string $album_name Album name for fallback query.
+	 * @param array  $context    Logger context.
+	 * @return void
+	 */
+	private function cleanup_unwatermarked_photos( int $album_id, string $album_name, array $context ): void {
+		global $wpdb;
+
+		$photos_table = $wpdb->prefix . 'Photolab_photos';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$orphans = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, wc_product_id FROM {$photos_table}
+				 WHERE album_id = %d
+				   AND photo_status != %s",
+				$album_id,
+				State_Machine::PHOTO_WATERMARKED
+			)
+		);
+
+		if ( $wpdb->last_error ) {
+			Logger::error( sprintf( 'cleanup_unwatermarked_photos — SQL error: %s', $wpdb->last_error ), $context );
+			return;
+		}
+
+		if ( empty( $orphans ) ) {
+			return;
+		}
+
+		foreach ( $orphans as $row ) {
+			$product_id = (int) $row->wc_product_id;
+			if ( $product_id > 0 ) {
+				wp_delete_post( $product_id, true );
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->delete( $photos_table, array( 'id' => (int) $row->id ), array( '%d' ) );
+		}
+
+		Logger::info(
+			sprintf( 'cleanup_unwatermarked_photos — album=%d eliminati %d foto non watermarked.', $album_id, count( $orphans ) ),
+			$context
+		);
+	}
+
 	// -------------------------------------------------------------------------
 	// Argument schemas
 	// -------------------------------------------------------------------------
