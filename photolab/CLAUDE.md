@@ -1,6 +1,6 @@
-Photolab v2.0 — Ottimizzazioni Enterprise
+Photolab v2.2.0 — Self-Healing Upload & Watermark
 
-Roadmap fasi implementative + stato corrente. Per flusso runtime, mappa moduli, vincoli, RC matrix → vedi `../CLAUDE.md` (root brief, autoritativo).
+Roadmap fasi implementative + stato corrente. Per flusso runtime, mappa moduli, vincoli, RC matrix → vedi `FASI.md`, `STEP_FASI.md`, `ANALISI_COMPLETA_EVENTI.md`.
 
 ---
 
@@ -18,38 +18,42 @@ wp i18n make-pot photolab/ photolab/languages/photolab.pot --domain=photolab
 
 Log WC: `WooCommerce > Status > Logs`. Source attivi: `photolab`, `photolab-fsm`, `photolab-upload`, `photolab-heartbeat`, `photolab-recovery`, `photolab-watermark-job`, `photolab-database`, `photolab-albums`, `photolab-audit`, `photolab-rate-limit` (FASE 4), `photolab-ownership` (FASE 4), `photolab-download-guard` (FASE 5), `photolab-idempotency` (FASE 5), `photolab-cleanup` (FASE 6), `photolab-lock` (FASE 8).
 
-## Active files & endpoints (v2.0.0 stato corrente)
+## Active files & endpoints (v2.2.0 stato corrente)
 
 | Modulo | File | Hook / Route |
 |---|---|---|
 | FSM core | `includes/class-state-machine.php` | — |
-| Migration | `includes/class-database.php` | `plugins_loaded` → `maybe_update()` |
-| Heartbeat REST | `includes/rest/class-heartbeat-controller.php` | `POST /photolab/v1/upload/heartbeat` |
-| Recovery cron | `includes/class-recovery-scheduler.php` | AS `photolab_recovery_scan` (900s) |
+| Migration | `includes/class-database.php` | `plugins_loaded` → `maybe_update()` (v1.4.0) |
+| Heartbeat REST | `includes/rest/class-heartbeat-controller.php` | `POST /photolab/v1/upload/heartbeat` (no status filter) |
+| Recovery cron | `includes/class-recovery-scheduler.php` | AS `photolab_recovery_scan` (300s). Scans `uploading` + `deleting` >1h → `aborted`. Chiama $cleanup::recover_stuck_watermarking_photos, retrigger_failed_photos, recover_uploaded_on_aborted, auto_settle_albums, delete_stale_failed_photos. |
 | Cleanup cron (retention scaduti) | `includes/class-cleanup-scheduler.php` | AS `photolab_cleanup_expired_photos` (24h, v1) |
-| **FASE 6 daily failsafe** | `includes/class-cleanup-scheduler.php` (esteso) | AS `photolab_daily_cleanup` (24h, primo run 03:00 UTC tomorrow) — `run_daily_cleanup()` |
-| **FASE 6 retention AS** | `photolab.php` top-level filter | `action_scheduler_retention_period` → `7 * DAY_IN_SECONDS` |
-| Upload REST | `includes/rest/class-upload-controller.php` | `POST /upload/start`, `/chunk`, `/complete`, `GET /status`. **FASE 8** distributed lock integrato in `chunk()`. |
-| **FASE 8 lock** | `includes/class-lock.php` | `Lock::acquire/release/is_available` statici. Filter `photolab_use_distributed_lock`, group `photolab-locks` o transient `photolab_lock_*`. |
-| Album REST | `includes/rest/class-album-controller.php` | `GET /albums`, `DELETE /albums/{id}`, `POST /albums/{id}/reset` |
+| **FASE 6 daily failsafe** | `includes/class-cleanup-scheduler.php` (esteso) | AS `photolab_daily_cleanup` (24h, primo run 03:00 UTC) — `run_daily_cleanup()`. Rimosse §6.1.2+§6.1.3 (gestite da Recovery ogni 5 min). |
+| Upload REST | `includes/rest/class-upload-controller.php` | `POST /upload/start`, `/chunk`, `/complete`, `GET /status`. Validazione term_id. wp_hash() per download IDs. |
+| Album REST | `includes/rest/class-album-controller.php` | `GET /albums` (JOIN album_id), `DELETE /albums/{id}` (transazione + LIMIT 100 batch), `POST /albums/{id}/reset` (accetta aborted + watermarking → idle, cleanup unwatermarked) |
 | Watermark REST | `includes/rest/class-watermark-controller.php` | `POST /watermark`, `/watermark/position`, `DELETE /watermark` |
 | Settings REST | `includes/rest/class-settings-controller.php` | `GET /settings` |
-| **FASE 3 processor** | `includes/class-watermark-processor.php` | — (statico, riusato) |
-| **FASE 3 job AS** | `includes/class-watermark-job.php` | AS hook `photolab_watermark_batch`, gruppo `photolab_album_{id}` |
+| **FASE 3 processor** | `includes/class-watermark-processor.php` | Statico. Imagick: CATROM filter, INTERLACE_NO, quality 75, preserva formato sorgente (PNG lossless, JPEG compresso). Static cache watermark_position. clearResources() invece di file-reload flush. |
+| **FASE 3 job AS** | `includes/class-watermark-job.php` | AS hook `photolab_watermark_batch`, gruppo `photolab_album_{id}`. |
+| **P1 recovery** | `includes/class-cleanup-scheduler.php` | `recover_uploaded_on_aborted()` — enqueue watermark per foto `uploaded` su album `aborted`. |
+| **P2 auto-settle** | `includes/class-cleanup-scheduler.php` | `auto_settle_albums()` — `watermarking`/`aborted`→`idle` quando foto complete. |
+| **P4 dead letter** | `includes/class-cleanup-scheduler.php` | `delete_stale_failed_photos()` — elimina WC product + DB row per foto `failed` da >7gg su album idle/aborted. |
+| AS dispatch | `class-admin.php` + `enqueue_watermark_batch()` | `ActionScheduler_QueueRunner::maybe_dispatch_async_request()` su admin page + dopo ogni enqueue. |
 | **FASE 3 stats REST** | `includes/rest/class-photo-controller.php` | `GET /photolab/v1/photos/watermark-status?album_id=X` |
 | **FASE 5 download guard** | `includes/class-download-guard.php` | filter `woocommerce_product_file_download_path` (priority 10, 3 args) |
-| **FASE 5 idempotency** | `includes/rest/class-upload-controller.php` (helpers) | header `Idempotency-Key` su `POST /upload/chunk`, transient `photolab_idempotent_*` TTL 24h |
+| **FASE 5 idempotency** | `includes/rest/class-upload-controller.php` (helpers) | header `Idempotency-Key` su `POST /upload/chunk`, transient TTL 24h |
 
 ---
 
-## Stato Implementativo (aggiornato 2026-07-03)
+## Stato Implementativo (aggiornato 2026-07-07, v2.2.0)
+
+**Tutte le fasi completate. Plugin self-healing.**
 
 | Fase | Stato | Note |
 |------|-------|------|
 | FASE 1 — Schema DB v2.0.0 | ✅ **Implementata** (v2.0.0) | DB schema bumpato a `1.2.0`. Migrazione idempotente in `Database::migrate_1_2_0_fsm()`. `albums.status` widened a `VARCHAR(20)` (no ALTER ENUM). Backfill `album_id` + `photo_status`. Vedi `class-database.php`. **Differenza dalla spec**: nessun dump in tabella `_backup` — la migrazione è idempotente e si appoggia all'object cache MySQL. |
 | FASE 2 — FSM + CAS | ✅ **Implementata** (v2.0.0) | `Photolab\State_Machine` con whitelist colonne in `build_transition_sql()`. Endpoint `/upload/start`, `/upload/chunk`, `/upload/complete`, `DELETE /albums/{id}` migrati a CAS. |
-| FASE 2.5 — Heartbeat + Recovery | ✅ **Implementata** (v2.0.0) | `Heartbeat_Controller` (POST `/upload/heartbeat`) + `Recovery_Scheduler` (AS hook `photolab_recovery_scan` ogni 900s) + `POST /albums/{id}/reset`. UI: badge `aborted` rosso + pulsante Reset ambra. |
-| FASE 3 — Watermark async | ✅ **Implementata** (v2.0.0) | `Watermark_Processor` (Imagick/GD condiviso) + `Watermark_Job::process_batch()` (AS hook `photolab_watermark_batch`, gruppo `photolab_album_{id}`). `/upload/chunk` non applica più watermark; foto inserite `photo_status='uploaded'`, CAS `uploading→watermarking` + enqueue. Job: CAS `uploaded→watermarking→watermarked`, `wp_insert_attachment`, `set_post_thumbnail`. Retry budget option `photolab_watermark_attempt_{id}` max 5 (filtro `photolab_watermark_max_retries`), email admin esaurimento. Settle CAS `watermarking→idle` + cleanup snapshot/price. Endpoint `GET /photos/watermark-status` (cache transient 2s) + frontend polling 2s con timeout 10 min. **Differenza dalla spec**: status guard `/chunk` accetta `uploading` o `watermarking` (multi-chunk: dopo primo chunk l'album è già in `watermarking`). |
+| FASE 2.5 — Heartbeat + Recovery | ✅ **Implementata** (v2.2.0) | `Heartbeat_Controller` (POST `/upload/heartbeat`, status filter rimosso → heartbeat funziona su uploading+watermarking). `Recovery_Scheduler` (AS hook `photolab_recovery_scan` ogni **300s**). Scansione estesa a `deleting` >1h → `aborted` (G1). Delete option price su abort (G3). UI: Reset visibile anche per `watermarking`. Reset accetta `watermarking→idle` + cleanup foto unwatermarked. |
+| FASE 3 — Watermark async | ✅ **Implementata** (v2.2.0) | `Watermark_Processor` (Imagick/GD/CLI). Imagick: CATROM filter (5× + veloce), INTERLACE_NO (baseline JPEG), quality 75, preserva formato sorgente (PNG lossless, JPEG compresso). Static cache `watermark_position` elimina N+1. `Imagick::clearResources()` invece di file-reload flush. `Watermark_Job::process_batch()` (AS hook `photolab_watermark_batch`, gruppo `photolab_album_{id}`). P1: `recover_uploaded_on_aborted()` enqueue watermark per foto `uploaded` su album abortiti. P2: `auto_settle_albums()` → `watermarking`/`aborted`→`idle` quando foto complete (cleanup snapshot + price option). F6: §6.1.2b recupera foto `uploaded` su album `watermarking`. Endpoint `GET /photos/watermark-status` + frontend polling 2s. AS dispatch non bloccante via `ActionScheduler_QueueRunner::maybe_dispatch_async_request()` su admin page + dopo enqueue. |
 | FASE 4 — Multi-upload + rate limit | ✅ **Implementata** (v2.0.0) | Rate limit ≥3 job/utente in `/upload/start` → 429 (source `photolab-rate-limit`). Dedup `album_name+user_id` in flight (`uploading`/`watermarking`) → 409. Ownership check su TUTTI gli endpoint album: `/upload/start`, `/upload/chunk`, `/upload/complete`, `/upload/status`, `/upload/heartbeat`, `DELETE /albums/{id}`, `POST /albums/{id}/reset`, `GET /photos/watermark-status` (legacy `user_id=NULL` esente). AS group `photolab_album_{id}` da FASE 3. UI: badge status mappati (`Uploading`/`Processing`/`Aborted`/`Deleting`), Delete UI disabled per status non-`idle`/`aborted`, Reset visibile solo `aborted`, tooltip foto count. `userCanUpload` flag in `wp_localize_script` per disable preventivo form. |
 | FASE 5 — Download guard + Idempotency | ✅ **Implementata** (v2.0.0) | `Download_Guard::init()` registra `woocommerce_product_file_download_path` (priority 10, 3 args). Lookup `photo_status` per `wc_product_id`: `watermarked` allow path, `uploaded`/`watermarking` `wp_die()` 425 "still being processed", `failed`/`deleted` `wp_die()` 410 "no longer available", row mancante (non-Photolab) no-op, DB error fail-OPEN + log error (no block legittimi su outage). `/upload/chunk` accetta header `Idempotency-Key` (regex `[A-Za-z0-9_-]{1,128}`, key invalida = trattata absent). Replay: `get_transient('photolab_idempotent_'.$key)` → cached payload + 200. Store: `set_transient(..., DAY_IN_SECONDS)` SOLO dopo response success. Senza header: comportamento invariato. Helper privati statici in `Upload_Controller`: `sanitise_idempotency_key`, `get_idempotent_response`, `store_idempotent_response`, `truncate_key_for_log`. |
 | FASE 6 — Cleanup failsafe | ✅ **Implementata** (v2.0.0) | DB version → `1.3.0` (aggiunta `photos.updated_at` `ON UPDATE CURRENT_TIMESTAMP`). `Cleanup_Scheduler::run_daily_cleanup()` orchestra: §6.1.1 query `wp_actionscheduler_actions` per `photolab_watermark_batch` `in-progress`>1h (uso `COALESCE(last_attempt_gmt, scheduled_date_gmt)` perché `modified_gmt` non esiste in AS); §6.1.2 stuck `photo_status='watermarking' AND updated_at<UTC-1h` → CAS→failed + re-enqueue gated da `as_next_scheduled_action`; §6.1.3 `photo_status='failed'` JOIN `albums.status='watermarking'` → CAS failed→uploaded se retry option <5, altrimenti error+notify guard; §6.1.4 cleanup transient `_transient_timeout_photolab_idempotent_*` scaduti via `delete_transient()`; §6.1.5 filter `action_scheduler_retention_period` 7d top-level `photolab.php`; §6.2 orphan scan log-only (file disco vs DB attachment + photo rows con album_id mancante). Per-photo retry: option `photolab_watermark_retry_{photo_id}` bumped in `Watermark_Job` su CAS→failed, mirror `retry_count`, cleared su CAS→watermarked. Notifiche admin idempotenti via guard `photolab_watermark_notified_{photo_id}`. Schedulazione in `plugins_loaded` (`Cleanup_Scheduler::schedule_daily`); deactivation hook `unschedule_daily`. |

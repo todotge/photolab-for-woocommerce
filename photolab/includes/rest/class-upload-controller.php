@@ -1003,6 +1003,12 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 		}
 
+		// Dispatch AS queue so the batch processes immediately (not waiting for WP-Cron).
+		// No race — AS uses a process lock to prevent concurrent runs.
+		if ( class_exists( '\ActionScheduler_QueueRunner' ) ) {
+			\ActionScheduler_QueueRunner::instance()->maybe_dispatch_async_request();
+		}
+
 		Logger::info(
 			sprintf(
 				'Upload_Controller::enqueue_watermark_batch — album=%d photos=%d action_id=%d.',

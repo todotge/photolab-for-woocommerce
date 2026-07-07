@@ -1,6 +1,35 @@
+# Photolab v2.2.0 — Self-Healing Upload & Watermark Plugin
+
+## Stato Attuale
+
+Tutte le fasi di correzione completate. Plugin completamente self-healing:
+- Upload → watermark → idle sempre, senza intervento umano
+- Ogni stato album ha recovery automatica (5 min)
+- Dead letter per foto failed >7gg
+- AS dispatch immediato (non aspetta WP-Cron)
+- Imagick performance ottimizzata (CATROM, baseline JPEG, qualità 75)
+
+## Versioni
+
+| Componente | Versione |
+|-----------|----------|
+| Plugin | 2.2.0 |
+| DB schema | 1.4.0 |
+| PHP min | 8.1 |
+| WP min | 6.5 |
+| WC min | 8.0 |
+
+## File di documentazione
+
+| File | Contenuto |
+|------|-----------|
+| FASI.md | Riepilogo fasi correzione |
+| STEP_FASI.md | Dettaglio step per ogni correzione |
+| ANALISI_COMPLETA_EVENTI.md | Race condition, stuck states, performance |
+
 ## graphify
 
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+This project has a knowledge graph at graphify-out/ with 374 nodes, 606 edges, 34 communities.
 
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
 
