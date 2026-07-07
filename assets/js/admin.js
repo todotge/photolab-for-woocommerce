@@ -588,7 +588,7 @@
 					statusClass = 'bg-yellow-50 text-yellow-700';
 			}
 
-			const showReset    = album.status === 'aborted';
+			const showReset    = album.status === 'aborted' || album.status === 'watermarking';
 			const lockedDelete = album.status === 'uploading' || album.status === 'watermarking' || album.status === 'deleting';
 
 			const titleAttr = statusTitle ? ' title="' + escHtml( statusTitle ) + '"' : '';

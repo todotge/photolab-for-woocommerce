@@ -615,6 +615,16 @@ class Album_Controller extends \WP_REST_Controller {
 			array( 'aborted_at' => null )
 		);
 
+		// ponytail: also allow reset from watermarking (stuck mid-batch).
+		if ( ! $transitioned ) {
+			$transitioned = $fsm->transition_album(
+				$id,
+				State_Machine::ALBUM_WATERMARKING,
+				State_Machine::ALBUM_IDLE,
+				array( 'aborted_at' => null )
+			);
+		}
+
 		if ( ! $transitioned ) {
 			$current = $fsm->get_album( $id );
 			$status  = $current ? (string) $current->status : 'unknown';
@@ -636,6 +646,12 @@ class Album_Controller extends \WP_REST_Controller {
 					'album_status' => $status,
 				)
 			);
+		}
+
+		// When resetting from watermarking, delete any photos that were
+		// never watermarked to avoid orphan WC products without images.
+		if ( State_Machine::ALBUM_WATERMARKING === $previous_status ) {
+			$this->cleanup_unwatermarked_photos( $id, (string) $album->album_name, $context );
 		}
 
 		Logger::info(
