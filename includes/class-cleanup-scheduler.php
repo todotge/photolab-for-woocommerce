@@ -1004,6 +1004,44 @@ class Cleanup_Scheduler {
 			$this->enqueue_watermark_retry( (int) $album_id, array_map( 'intval', $photo_ids ), $context );
 		}
 
+		// §6.1.2b — Recover photos in `uploaded` on `watermarking` albums.
+		// These were inserted by a chunk but never claimed by any watermark
+		// batch (client crash, AS job lost, etc.). Re-enqueue a batch for
+		// each album that has pending uploaded photos.
+		$albums_table = $wpdb->prefix . 'Photolab_albums';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$uploaded_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.id, p.album_id
+				 FROM `{$photos_table}` p
+				 INNER JOIN `{$albums_table}` a ON a.id = p.album_id
+				 WHERE p.photo_status = %s
+				   AND a.status       = %s
+				 LIMIT 500",
+				State_Machine::PHOTO_UPLOADED,
+				State_Machine::ALBUM_WATERMARKING
+			)
+		);
+
+		if ( $wpdb->last_error ) {
+			Logger::error(
+				sprintf( 'recover_stuck_watermarking_photos — §6.1.2b SQL error: %s', $wpdb->last_error ),
+				$context
+			);
+		} elseif ( ! empty( $uploaded_rows ) ) {
+			$by_album = array();
+			foreach ( $uploaded_rows as $row ) {
+				$by_album[ (int) $row->album_id ][] = (int) $row->id;
+			}
+			foreach ( $by_album as $album_id => $photo_ids ) {
+				if ( $this->is_album_job_pending( $album_id ) ) {
+					continue;
+				}
+				$this->enqueue_watermark_retry( $album_id, $photo_ids, $context );
+			}
+		}
+
 		return $reset;
 	}
 

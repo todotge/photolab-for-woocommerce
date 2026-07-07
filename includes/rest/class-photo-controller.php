@@ -73,7 +73,7 @@ class Photo_Controller extends \WP_REST_Controller {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -124,7 +124,7 @@ class Photo_Controller extends \WP_REST_Controller {
 		if ( $album_id <= 0 ) {
 			return new \WP_Error(
 				'photolab_invalid_album',
-				__( 'Album ID non valido.', 'photolab' ),
+				__( 'Invalid album ID.', 'photolab' ),
 				array( 'status' => 400 )
 			);
 		}
@@ -136,7 +136,7 @@ class Photo_Controller extends \WP_REST_Controller {
 		if ( null === $album ) {
 			return new \WP_Error(
 				'photolab_not_found',
-				__( 'Album non trovato.', 'photolab' ),
+				__( 'Album not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}

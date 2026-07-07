@@ -85,7 +85,7 @@ function photolab_plugins_loaded(): void {
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		Admin_Notices::add(
 			'wc-missing',
-			__( 'Photolab richiede WooCommerce attivo. Il plugin è disabilitato.', 'photolab' ),
+			__( 'Photolab requires WooCommerce to be active. The plugin is disabled.', 'photolab' ),
 			'error'
 		);
 		add_action( 'admin_notices', __NAMESPACE__ . '\\photolab_notice_wc_missing' );
@@ -99,7 +99,7 @@ function photolab_plugins_loaded(): void {
 	if ( get_transient( 'photolab_gd_only_warning' ) ) {
 		Admin_Notices::add(
 			'gd-only',
-			__( 'Photolab: Imagick non disponibile. GD in uso. Performance ridotte su volumi elevati di watermark.', 'photolab' ),
+			__( 'Photolab: Imagick not available. GD in use. Reduced performance on large watermark volumes.', 'photolab' ),
 			'warning'
 		);
 		delete_transient( 'photolab_gd_only_warning' );
@@ -241,6 +241,6 @@ function photolab_log_security_audit(): void {
  */
 function photolab_notice_wc_missing(): void {
 	echo '<div class="notice notice-error"><p>' .
-		esc_html__( 'Photolab richiede WooCommerce attivo. Il plugin è disabilitato.', 'photolab' ) .
+		esc_html__( 'Photolab requires WooCommerce to be active. The plugin is disabled.', 'photolab' ) .
 		'</p></div>';
 }

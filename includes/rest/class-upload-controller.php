@@ -109,7 +109,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -301,7 +301,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				);
 				return new \WP_Error(
 					'album_uploading',
-					__( 'Album non in stato idle, riprova tra poco.', 'photolab' ),
+					__( 'Album is not in idle state, please try again later.', 'photolab' ),
 					array( 'status' => 409 )
 				);
 			}
@@ -328,7 +328,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				);
 				return new \WP_Error(
 					'photolab_db_error',
-					__( 'Errore creazione album nel database.', 'photolab' ),
+					__( 'Database error creating album.', 'photolab' ),
 					array( 'status' => 500 )
 				);
 			}
@@ -552,7 +552,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non valido.', 'photolab' ),
+				__( 'Invalid job ID.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -669,6 +669,19 @@ class Upload_Controller extends \WP_REST_Controller {
 		$expiration_date = $album->expiration_date ?? null;
 		$price           = (float) get_option( "photolab_album_{$job_id}_price", 0 );
 
+		// Validate term_id matches the album's stored category term.
+		if ( (int) $album->term_id !== $term_id ) {
+			Logger::warning(
+				sprintf( 'Upload_Controller::chunk_locked — term_id mismatch album=%d expected=%d got=%d.', $job_id, (int) $album->term_id, $term_id ),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_term_mismatch',
+				__( 'Category ID does not match the album.', 'photolab' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
 		// Refresh heartbeat opportunistically — avoids stale aborts mid-batch.
@@ -686,7 +699,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			Logger::error( 'Upload_Controller::chunk() — nessun file ricevuto nel chunk.', $context );
 			return new \WP_Error(
 				'photolab_no_files',
-				__( 'Nessun file ricevuto nel chunk.', 'photolab' ),
+				__( 'No files received in chunk.', 'photolab' ),
 				array( 'status' => 400 )
 			);
 		}
@@ -708,7 +721,10 @@ class Upload_Controller extends \WP_REST_Controller {
 		$photos_dir = "{$base}/photos/{$safe_album}";
 		wp_mkdir_p( $photos_dir );
 
-		// Disable slow third-party hooks during batch.
+		// Disable slow third-party hooks during batch; restore after.
+		global $wp_filter;
+		// ponytail: save/restore instead of permanent remove_all_filters.
+		$saved_wc_hook = $wp_filter['woocommerce_after_product_object_save'] ?? null;
 		remove_all_filters( 'woocommerce_after_product_object_save' );
 
 		foreach ( $files as $file ) {
@@ -760,6 +776,11 @@ class Upload_Controller extends \WP_REST_Controller {
 			if ( null !== $enqueue_error ) {
 				return $enqueue_error;
 			}
+		}
+
+		// Restore third-party WC hooks removed before the loop.
+		if ( null !== $saved_wc_hook ) {
+			$wp_filter['woocommerce_after_product_object_save'] = $saved_wc_hook;
 		}
 
 		Logger::info(
@@ -946,7 +967,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_queue_unavailable',
-				__( 'Coda Action Scheduler non disponibile.', 'photolab' ),
+				__( 'Action Scheduler queue not available.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -977,7 +998,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_enqueue_failed',
-				__( 'Impossibile accodare il job di watermark. Riprova.', 'photolab' ),
+				__( 'Unable to enqueue watermark job. Please try again.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -1138,7 +1159,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non valido.', 'photolab' ),
+				__( 'Invalid job ID.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -1204,7 +1225,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				'album_status' => $status,
 				'message'      => sprintf(
 					/* translators: %s = current album status */
-					__( 'Album già in stato "%s", complete è no-op.', 'photolab' ),
+					__( 'Album already in "%s" state, complete is a no-op.', 'photolab' ),
 					$status
 				),
 			),
@@ -1368,7 +1389,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				array(
 					'name' => $photo_name,
 					'file' => $original_url,
-					'id'   => md5( $original_url ),
+					'id'   => 'pl_' . wp_hash( $original_url ),
 				),
 			)
 		);
@@ -1411,6 +1432,8 @@ class Upload_Controller extends \WP_REST_Controller {
 				sprintf( 'process_single_file() — errore INSERT foto "%s": %s', $photo_name, $wpdb->last_error ),
 				$context
 			);
+			// Remove orphan WC product (saved above) to prevent data incosistency.
+			wp_delete_post( $product_id, true );
 			return sprintf( 'Errore salvataggio DB per "%s".', $photo_name );
 		}
 

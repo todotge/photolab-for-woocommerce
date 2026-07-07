@@ -23,7 +23,7 @@ class Database {
 	 *
 	 * @var string
 	 */
-	const DATABASE_VERSION = '1.3.0';
+	const DATABASE_VERSION = '1.4.0';
 
 	/**
 	 * WordPress option key that stores the installed DB version.
@@ -119,6 +119,9 @@ class Database {
 		// Migration 1.3.0 — `updated_at` on photos for stuck-state detection
 		// in the daily cleanup job (FASE 6).
 		$this->migrate_1_3_0_photos_updated_at( $photos_table );
+
+		// Migration 1.4.0 — composite indexes for recovery and cleanup queries.
+		$this->migrate_1_4_0_photo_indexes( $photos_table );
 
 		// Verify tables exist after dbDelta.
 		$this->verify_table( $photos_table );
@@ -399,6 +402,28 @@ class Database {
 			"TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
 			$context
 		);
+	}
+
+	/**
+	 * Migration 1.4.0 — composite indexes for performance.
+	 *
+	 * Adds (album_id, photo_status) for album-settlement queries in
+	 * Watermark_Job::maybe_finalise_album() and (published, expiration_date)
+	 * for the daily cleanup sweep. Both are covering indexes that avoid
+	 * table scans on large photo tables.
+	 *
+	 * @since 2.1.7
+	 *
+	 * @param string $photos_table Full photos table name.
+	 * @return void
+	 */
+	private function migrate_1_4_0_photo_indexes( string $photos_table ): void {
+		$context = array( 'source' => 'photolab-database' );
+
+		$this->add_index_if_missing( $photos_table, 'album_id_photo_status', '`album_id`, `photo_status`', $context );
+		$this->add_index_if_missing( $photos_table, 'published_expiration', '`published`, `expiration_date`', $context );
+
+		Logger::info( 'Database::migrate_1_4_0 — composite indexes aggiunti.', $context );
 	}
 
 	/**

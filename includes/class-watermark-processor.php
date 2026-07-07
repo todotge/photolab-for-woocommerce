@@ -61,17 +61,17 @@ class Watermark_Processor {
 
 				if ( '' !== $watermark_path ) {
 					$watermark = new \Imagick( $watermark_path );
-					$position  = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+					$position  = self::get_watermark_position();
 					$photo_w   = $imagick->getImageWidth();
 
 					if ( 'fullwidth' === $position ) {
 						// Stretch to full photo width, height proportional, composite at top-left.
-						$watermark->resizeImage( $photo_w, 0, \Imagick::FILTER_LANCZOS, 1 );
+						$watermark->resizeImage( $photo_w, 0, \Imagick::FILTER_CATROM, 1 );
 						$imagick->compositeImage( $watermark, \Imagick::COMPOSITE_OVER, 0, 0 );
 					} else {
 						// Bottom-right: 30% photo width, 2% padding.
 						$wm_target = (int) ( $photo_w * 0.30 );
-						$watermark->resizeImage( $wm_target, 0, \Imagick::FILTER_LANCZOS, 1 );
+						$watermark->resizeImage( $wm_target, 0, \Imagick::FILTER_CATROM, 1 );
 						$padding = (int) ( $photo_w * 0.02 );
 						$wm_w    = $watermark->getImageWidth();
 						$wm_h    = $watermark->getImageHeight();
@@ -169,7 +169,7 @@ class Watermark_Processor {
 						$photo_h   = imagesy( $base );
 						$wm_orig_w = imagesx( $wm );
 						$wm_orig_h = imagesy( $wm );
-						$position  = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+						$position  = self::get_watermark_position();
 
 						if ( 'fullwidth' === $position ) {
 							// Stretch to full photo width, height proportional, composite at top-left.
@@ -300,7 +300,7 @@ class Watermark_Processor {
 			return 'CLI: impossibile copiare il file sorgente.';
 		}
 
-		$position = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+		$position = self::get_watermark_position();
 		$photo_w  = 0;
 
 		$image_info = getimagesize( $source_path );
@@ -375,5 +375,23 @@ class Watermark_Processor {
 
 		Logger::debug( 'Watermark_Processor::apply — CLI OK.', $context );
 		return true;
+	}
+
+	/**
+	 * Read the watermark position with per-request static cache.
+	 *
+	 * Called three times per photo (Imagick, GD, CLI) but only one path
+	 * fires. Static cache eliminates repeated SQL queries.
+	 *
+	 * @since 2.1.7
+	 *
+	 * @return string Either 'fullwidth' or 'bottom_right'.
+	 */
+	private static function get_watermark_position(): string {
+		static $position = null;
+		if ( null === $position ) {
+			$position = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+		}
+		return $position;
 	}
 }
