@@ -312,19 +312,13 @@ class Watermark_Job {
 					}
 				}
 
-				// ponytail: flush Imagick internal caches that accumulate across
-				// loop iterations. Each photo leaks ~80-100MB of Imagick pixel
-				// cache, hitting memory_limit by photo 2-3 (confirmed live:
-				// 19/68 batches failed on neoagent, always at photo 2-3).
-				if ( class_exists( '\Imagick' ) && file_exists( $wm_full_path ) ) {
+				// ponytail: clear Imagick global pixel cache without reloading the file.
+				if ( class_exists( '\Imagick' ) && method_exists( '\Imagick', 'clearResources' ) ) {
 					try {
-						$flush = new \Imagick( $wm_full_path );
-						$flush->clear();
-						$flush->destroy();
+						\Imagick::clearResources();
 					} catch ( \Throwable ) {
-						// Best-effort — watermark file was already written.
+						// Best-effort — clears shared pixel cache, not critical.
 					}
-					unset( $flush );
 				}
 				gc_collect_cycles();
 

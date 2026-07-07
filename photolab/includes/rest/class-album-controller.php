@@ -99,7 +99,7 @@ class Album_Controller extends \WP_REST_Controller {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -171,7 +171,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_db_error',
-				__( 'Errore database durante il conteggio degli album.', 'photolab' ),
+				__( 'Database error while counting albums.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -207,7 +207,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_db_error',
-				__( 'Errore database durante il recupero degli album.', 'photolab' ),
+				__( 'Database error while retrieving albums.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -300,7 +300,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_not_found',
-				__( 'Album non trovato.', 'photolab' ),
+				__( 'Album not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -373,62 +373,69 @@ class Album_Controller extends \WP_REST_Controller {
 		$deleted_photos   = 0;
 		$deleted_products = 0;
 
-		// Fetch all photos for this album. Joins on album_id (v2.0.0 FK) with a
-		// fallback to album_name for legacy rows where album_id is still NULL.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$photos = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, attachment_id, wc_product_id FROM {$photos_table}
-				 WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )",
-				$id,
-				$album_name
-			),
-			ARRAY_A
-		);
+		// ponytail: process photos in batches to avoid timeout on 2000+ albums.
+		$offset = 0;
+		$limit  = 100;
 
-		Logger::info(
-			sprintf( 'Album_Controller::delete_item() — trovate %d foto da eliminare.', count( $photos ?: array() ) ),
-			$context
-		);
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$photos = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, attachment_id, wc_product_id FROM {$photos_table}
+					 WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )
+					 LIMIT %d OFFSET %d",
+					$id,
+					$album_name,
+					$limit,
+					$offset
+				),
+				ARRAY_A
+			);
 
-		// Delete WC products and Media Library attachments per photo.
-		foreach ( $photos ?: array() as $photo ) {
-			// Extend execution time per photo — album deletes can span 2000+
-			// rows and each wp_delete_attachment()/wp_delete_post() call does
-			// its own internal queries; without this the request can hit
-			// max_execution_time mid-loop, stranding the album in 'deleting'
-			// (no FSM exit transition and no recovery cron cover that state).
-			if ( function_exists( 'set_time_limit' ) ) {
-				set_time_limit( 120 );
+			if ( empty( $photos ) ) {
+				break;
 			}
 
-			$attachment_id = (int) $photo['attachment_id'];
-			$product_id    = (int) $photo['wc_product_id'];
-
-			if ( $attachment_id > 0 ) {
-				$result = wp_delete_attachment( $attachment_id, true );
-				if ( false === $result || null === $result ) {
-					Logger::warning(
-						sprintf( 'Album_Controller::delete_item() — attachment %d non eliminato (potrebbe non esistere).', $attachment_id ),
-						$context
-					);
+			foreach ( $photos as $photo ) {
+				// Extend execution time per photo — album deletes can span 2000+
+				// rows and each wp_delete_attachment()/wp_delete_post() call does
+				// its own internal queries; without this the request can hit
+				// max_execution_time mid-loop, stranding the album in 'deleting'
+				// (no FSM exit transition and no recovery cron cover that state).
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( 120 );
 				}
-			}
 
-			if ( $product_id > 0 ) {
-				$result = wp_delete_post( $product_id, true );
-				if ( false === $result || null === $result ) {
-					Logger::warning(
-						sprintf( 'Album_Controller::delete_item() — prodotto WC %d non eliminato (potrebbe non esistere).', $product_id ),
-						$context
-					);
-				} else {
-					++$deleted_products;
+				$attachment_id = (int) $photo['attachment_id'];
+				$product_id    = (int) $photo['wc_product_id'];
+
+				if ( $attachment_id > 0 ) {
+					$result = wp_delete_attachment( $attachment_id, true );
+					if ( false === $result || null === $result ) {
+						Logger::warning(
+							sprintf( 'Album_Controller::delete_item() — attachment %d non eliminato (potrebbe non esistere).', $attachment_id ),
+							$context
+						);
+					}
 				}
+
+				if ( $product_id > 0 ) {
+					$result = wp_delete_post( $product_id, true );
+					if ( false === $result || null === $result ) {
+						Logger::warning(
+							sprintf( 'Album_Controller::delete_item() — prodotto WC %d non eliminato (potrebbe non esistere).', $product_id ),
+							$context
+						);
+					} else {
+						++$deleted_products;
+					}
+				}
+
+				++$deleted_photos;
 			}
 
-			++$deleted_photos;
-		}
+			$offset += $limit;
+		} while ( count( $photos ) === $limit );
 
 		Logger::info(
 			sprintf(
@@ -485,7 +492,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_db_error',
-				__( 'Errore database durante eliminazione foto.', 'photolab' ),
+				__( 'Database error while deleting photos.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -502,7 +509,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_db_error',
-				__( 'Errore database durante eliminazione album.', 'photolab' ),
+				__( 'Database error while deleting album.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -577,7 +584,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_not_found',
-				__( 'Album non trovato.', 'photolab' ),
+				__( 'Album not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}

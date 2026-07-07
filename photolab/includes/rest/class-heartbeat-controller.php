@@ -72,7 +72,7 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -125,7 +125,7 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 		if ( $job_id <= 0 ) {
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non valido.', 'photolab' ),
+				__( 'Invalid job ID.', 'photolab' ),
 				array( 'status' => 400 )
 			);
 		}
@@ -184,7 +184,7 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 		if ( null === $album ) {
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non trovato.', 'photolab' ),
+				__( 'Job not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}

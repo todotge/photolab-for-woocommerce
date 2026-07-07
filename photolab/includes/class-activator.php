@@ -56,7 +56,7 @@ class Activator {
 
 			// wp_die with back link so the user gets feedback in the browser.
 			wp_die(
-				'<strong>' . esc_html__( 'Photolab non può essere attivato:', 'photolab' ) . '</strong><br>' .
+				'<strong>' . esc_html__( 'Photolab could not be activated:', 'photolab' ) . '</strong><br>' .
 				implode( '<br>', array_map( 'esc_html', $errors ) ) .
 				'<br><a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">&laquo; ' . esc_html__( 'Torna ai plugin', 'photolab' ) . '</a>',
 				esc_html__( 'Photolab — Requisiti mancanti', 'photolab' ),

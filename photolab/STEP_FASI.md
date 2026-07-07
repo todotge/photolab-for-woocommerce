@@ -52,6 +52,24 @@
 
 ---
 
+## F6 — Recovery foto `uploaded` su album `watermarking` (🟡 ✅)
+
+**File:** `includes/class-cleanup-scheduler.php` (metodo `recover_stuck_watermarking_photos()`)
+
+**Problema:** Foto in stato `uploaded` su album in stato `watermarking` non sono recuperate da nessuna recovery:
+- `recover_stuck_watermarking_photos()` (§6.1.2) cerca solo foto in `watermarking` >1h
+- `retrigger_failed_photos()` (§6.1.3) cerca solo foto in `failed`
+- `cleanup_expired_photos()` cerca solo foto scadute
+
+Se il batch AS non è mai partito o è fallito senza lasciare foto in `watermarking`, i prodotti WC pubblicati restano senza watermark per sempre.
+
+**Step:**
+1. ✅ Aggiungere query §6.1.2b per foto `uploaded` su album `watermarking`
+2. ✅ Raggruppare per album e chiamare `enqueue_watermark_retry()` (esistente)
+3. Watermark_Job fa il CAS `uploaded→watermarking` da sé — idempotente
+
+**Subordinate:** Nessuna. La logica è auto-contenuta nel metodo esistente, chiamato ogni 5 min da Recovery_Scheduler.
+
 ---
 
 ## F4 — Stringe WP.org in inglese (🟢)

@@ -105,7 +105,7 @@ class Watermark_Controller extends \WP_REST_Controller {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -190,7 +190,7 @@ class Watermark_Controller extends \WP_REST_Controller {
 
 				return new \WP_Error(
 					'photolab_dir_error',
-					__( 'Impossibile creare la directory assets. Verifica i permessi del filesystem.', 'photolab' ),
+					__( 'Unable to create assets directory. Check filesystem permissions.', 'photolab' ),
 					array( 'status' => 500 )
 				);
 			}

@@ -169,7 +169,7 @@ class Admin {
 	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Accesso non consentito.', 'photolab' ) );
+			wp_die( esc_html__( 'Access denied.', 'photolab' ) );
 		}
 
 		Logger::info( 'Admin::render_page() — rendering pagina admin.', array( 'source' => 'photolab-admin' ) );
