@@ -141,9 +141,8 @@ class Recovery_Scheduler {
 	/**
 	 * Scan for stale `uploading` albums and flag them as `aborted`.
 	 *
-	 * Only `uploading` rows are touched. `watermarking` rows are explicitly
-	 * NOT scanned (FASE 3 owns that state machine; the watermark worker has
-	 * its own retry/timeout policy).
+	 * Only `uploading` rows are touched. `watermarking` rows are recovered
+	 * by the F6 recovery pipeline (`recover_stuck_watermarking_photos`).
 	 *
 	 * Photos already saved on disk are left intact — the album row simply
 	 * moves from `uploading` to `aborted`. The user can then call

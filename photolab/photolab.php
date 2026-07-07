@@ -3,7 +3,7 @@
  * Plugin Name:       Photolab
  * Plugin URI:        https://todot.it
  * Description:       Gestione e vendita massiva di album fotografici su WooCommerce.
- * Version:           2.1.7
+ * Version:           2.2.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Photolab Team
@@ -23,8 +23,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'PHOTOLAB_VERSION', '2.1.7' );
-define( 'PHOTOLAB_DB_VERSION', '1.3.0' );
+define( 'PHOTOLAB_VERSION', '2.2.0' );
+define( 'PHOTOLAB_DB_VERSION', '1.4.0' );
 define( 'PHOTOLAB_PLUGIN_FILE', __FILE__ );
 define( 'PHOTOLAB_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PHOTOLAB_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
