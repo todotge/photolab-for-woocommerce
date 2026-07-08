@@ -1035,9 +1035,6 @@ class Cleanup_Scheduler {
 				$by_album[ (int) $row->album_id ][] = (int) $row->id;
 			}
 			foreach ( $by_album as $album_id => $photo_ids ) {
-				if ( $this->is_album_job_pending( $album_id ) ) {
-					continue;
-				}
 				$this->enqueue_watermark_retry( $album_id, $photo_ids, $context );
 			}
 		}
@@ -1169,18 +1166,11 @@ class Cleanup_Scheduler {
 			$by_album[ $album_id ][] = $photo_id;
 		}
 
-		// Re-enqueue per album when no batch is pending. The existing batch
-		// (if any) will pick the new `uploaded` row up on its next pass.
+		// Re-enqueue per album. A pending job will skip already-watermarked
+		// photos via the CAS guard, so re-enqueueing is safe even when a
+		// concurrent worker is running.
 		foreach ( $by_album as $album_id => $photo_ids ) {
 			if ( $album_id <= 0 || empty( $photo_ids ) ) {
-				continue;
-			}
-
-			if ( $this->is_album_job_pending( (int) $album_id ) ) {
-				Logger::debug(
-					sprintf( 'retrigger_failed_photos — album=%d job già pendente, no re-enqueue.', $album_id ),
-					$context
-				);
 				continue;
 			}
 
