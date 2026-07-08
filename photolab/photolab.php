@@ -3,7 +3,7 @@
  * Plugin Name:       Photolab
  * Plugin URI:        https://todot.it
  * Description:       Gestione e vendita massiva di album fotografici su WooCommerce.
- * Version:           2.2.1
+ * Version:           2.2.3
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Photolab Team
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'PHOTOLAB_VERSION', '2.2.1' );
+define( 'PHOTOLAB_VERSION', '2.2.3' );
 define( 'PHOTOLAB_DB_VERSION', '1.4.0' );
 define( 'PHOTOLAB_PLUGIN_FILE', __FILE__ );
 define( 'PHOTOLAB_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -66,6 +66,12 @@ add_filter(
 	'action_scheduler_retention_period',
 	static function () {
 		return 7 * DAY_IN_SECONDS;
+	}
+);
+add_filter(
+	'action_scheduler_timeout_period',
+	static function () {
+		return 120; // seconds — release stuck claims in 2 min instead of 5
 	}
 );
 // Note: Cleanup_Scheduler::schedule() is NOT called here — Action Scheduler's data
