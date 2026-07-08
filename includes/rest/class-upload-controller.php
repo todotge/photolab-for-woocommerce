@@ -976,14 +976,16 @@ class Upload_Controller extends \WP_REST_Controller {
 		$batch_size = (int) apply_filters( 'photolab_watermark_batch_size', 2 );
 		$last_error = null;
 		foreach ( array_chunk( $photo_ids, $batch_size ) as $chunk ) {
-			$action_id = WC()->queue()->schedule_single(
+			$action_id = as_schedule_single_action(
 				time(),
 				'photolab_watermark_batch',
 				array(
 					'album_id'  => $album_id,
 					'photo_ids' => $chunk,
 				),
-				"photolab_album_{$album_id}"
+				"photolab_album_{$album_id}",
+				1,    // priority — claim before hostinger (priority 10)
+				false // unique
 			);
 
 			// WC_Queue_Interface::schedule_single() returns 0 on failure (never

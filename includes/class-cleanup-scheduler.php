@@ -948,7 +948,7 @@ class Cleanup_Scheduler {
 
 		if ( empty( $rows ) ) {
 			Logger::debug( 'recover_stuck_watermarking_photos — nessuna foto stuck.', $context );
-			return 0;
+			// return 0; §6.1.2b must still perform for uploaded photos
 		}
 
 		$fsm     = new State_Machine();
@@ -1496,14 +1496,16 @@ class Cleanup_Scheduler {
 		// ponytail: batches of 2 to stay within AS 300s HTTP timeout.
 		$batch_size = (int) apply_filters( 'photolab_watermark_batch_size', 2 );
 		foreach ( array_chunk( $photo_ids, $batch_size ) as $chunk ) {
-			$action_id = WC()->queue()->schedule_single(
+			$action_id = as_schedule_single_action(
 				time(),
 				self::WATERMARK_HOOK,
 				array(
 					'album_id'  => $album_id,
 					'photo_ids' => array_values( $chunk ),
 				),
-				"photolab_album_{$album_id}"
+				"photolab_album_{$album_id}",
+				1,    // priority — claim before hostinger (priority 10)
+				false // unique
 			);
 
 			Logger::info(

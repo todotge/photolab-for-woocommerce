@@ -172,6 +172,12 @@ if ( ! function_exists( 'current_time' ) ) {
 	}
 }
 
+if ( ! function_exists( 'as_schedule_single_action' ) ) {
+	function as_schedule_single_action( $timestamp, $hook, $args = array(), $group = '', $priority = 10, $unique = false ) {
+		return 9999;
+	}
+}
+
 // Load tested classes.
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-state-machine.php';
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-lock.php';
