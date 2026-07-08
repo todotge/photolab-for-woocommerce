@@ -59,6 +59,15 @@ class Watermark_Processor {
 			try {
 				$imagick = new \Imagick( $source_path );
 
+				// Resize to max 1200px wide — the watermarked image is only
+				// displayed in a ~1200px box on the frontend. The original
+				// full-resolution file is served as the downloadable product.
+				$photo_w = $imagick->getImageWidth();
+				if ( $photo_w > 1200 ) {
+					$imagick->resizeImage( 1200, 0, \Imagick::FILTER_CATROM, 1 );
+				}
+				$imagick->setImageResolution( 75, 75 );
+
 				if ( '' !== $watermark_path ) {
 					$watermark = new \Imagick( $watermark_path );
 					$position  = self::get_watermark_position();
@@ -168,12 +177,27 @@ class Watermark_Processor {
 					return 'GD: impossibile caricare immagine sorgente.';
 				}
 
+				// Resize to max 1200px wide before watermark composition (same
+				// rationale as the Imagick path above).
+				$photo_w   = imagesx( $base );
+				$photo_h   = imagesy( $base );
+				if ( $photo_w > 1200 ) {
+					$new_w = 1200;
+					$new_h = (int) ( $photo_h * ( 1200 / $photo_w ) );
+					$resized = imagecreatetruecolor( $new_w, $new_h );
+					if ( false !== $resized ) {
+						imagecopyresampled( $resized, $base, 0, 0, 0, 0, $new_w, $new_h, $photo_w, $photo_h );
+						imagedestroy( $base );
+						$base    = $resized;
+						$photo_w = $new_w;
+						$photo_h = $new_h;
+					}
+				}
+
 				if ( '' !== $watermark_path ) {
 					$wm = imagecreatefrompng( $watermark_path );
 
 					if ( false !== $wm ) {
-						$photo_w   = imagesx( $base );
-						$photo_h   = imagesy( $base );
 						$wm_orig_w = imagesx( $wm );
 						$wm_orig_h = imagesy( $wm );
 						$position  = self::get_watermark_position();
@@ -317,7 +341,7 @@ class Watermark_Processor {
 
 		// Build the convert command as an array (proc_open style — no
 		// shell interpolation, each element is one argv entry).
-		$cmd = array( 'convert', $source_path );
+		$cmd = array( 'convert', $source_path, '-resize', '1200x>' );
 
 		if ( 'fullwidth' === $position ) {
 			// Resize watermark to full photo width, composite at top-left.
