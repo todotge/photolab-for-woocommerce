@@ -9,6 +9,8 @@
 
 // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -95,9 +97,9 @@ class Album_Controller extends \WP_REST_Controller {
 	 *
 	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return true|\WP_Error
+	 * @return bool|\WP_Error
 	 */
-	public function admin_permissions_check( \WP_REST_Request $request ): true|\WP_Error {
+	public function admin_permissions_check( \WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
@@ -849,4 +851,5 @@ class Album_Controller extends \WP_REST_Controller {
 }
 
 
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
