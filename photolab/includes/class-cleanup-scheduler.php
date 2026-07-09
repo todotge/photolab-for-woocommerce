@@ -442,11 +442,8 @@ class Cleanup_Scheduler {
 		);
 
 		if ( false === $deleted ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped — exception message, never rendered as HTML.
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
-			throw new \RuntimeException(
-				sprintf( 'Impossibile eliminare foto ID %d da DB: %s', $photo_id, $wpdb->last_error )
-			);
+			$msg = sprintf( 'Impossibile eliminare foto ID %d da DB: %s', $photo_id, $wpdb->last_error );
+			throw new \RuntimeException( $msg ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 
 		Logger::info(
@@ -661,11 +658,8 @@ class Cleanup_Scheduler {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		if ( ! unlink( $abs_path ) ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped — exception message, never rendered as HTML.
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
-			throw new \RuntimeException(
-				sprintf( 'Impossibile eliminare file watermark: %s', $abs_path )
-			);
+			$msg = sprintf( 'Impossibile eliminare file watermark: %s', $abs_path );
+			throw new \RuntimeException( $msg ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 
 		Logger::info(
@@ -954,7 +948,7 @@ class Cleanup_Scheduler {
 
 		if ( empty( $rows ) ) {
 			Logger::debug( 'recover_stuck_watermarking_photos — nessuna foto stuck.', $context );
-			// return 0; §6.1.2b must still perform for uploaded photos
+			// return 0; §6.1.2b must still perform for uploaded photos.
 		}
 
 		$fsm      = new State_Machine();
@@ -1500,8 +1494,8 @@ class Cleanup_Scheduler {
 					'photo_ids' => array_values( $chunk ),
 				),
 				"photolab_album_{$album_id}",
-				1,    // priority — claim before hostinger (priority 10)
-				false // unique
+				1,    // priority — claim before hostinger (priority 10).
+				false // unique.
 			);
 
 			Logger::info(
@@ -1681,7 +1675,7 @@ class Cleanup_Scheduler {
 				$album_id,
 				$from,
 				State_Machine::ALBUM_IDLE,
-				$snapshot !== '' ? array( 'watermark_snapshot' => null ) : array()
+				'' !== $snapshot ? array( 'watermark_snapshot' => null ) : array()
 			);
 			if ( $ok ) {
 				++$settled;

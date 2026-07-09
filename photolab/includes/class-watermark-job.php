@@ -98,7 +98,7 @@ class Watermark_Job {
 	 * @param array $photo_ids Photo ids in the batch.
 	 * @return void
 	 *
-	 * @throws \Throwable Rethrown to signal AS to retry the batch.
+	 * @throws \RuntimeException When a photo in the batch fails.
 	 */
 	private static function process_batch_inner( int $album_id, array $photo_ids ): void {
 		global $wpdb;
@@ -123,7 +123,7 @@ class Watermark_Job {
 		$attempt     = (int) get_option( $attempt_key, 0 ) + 1;
 		update_option( $attempt_key, $attempt, false );
 
-		/** @var int $max_retries */
+		/* @var int $max_retries */
 		$max_retries = (int) apply_filters( 'photolab_watermark_max_retries', self::DEFAULT_MAX_RETRIES );
 		if ( $max_retries < 1 ) {
 			$max_retries = self::DEFAULT_MAX_RETRIES;
@@ -310,8 +310,8 @@ class Watermark_Job {
 				if ( class_exists( '\Imagick' ) && method_exists( '\Imagick', 'clearResources' ) ) {
 					try {
 						\Imagick::clearResources();
-					} catch ( \Throwable ) {
-						// Best-effort — clears shared pixel cache, not critical.
+					} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+						// No action needed.
 					}
 				}
 				gc_collect_cycles();

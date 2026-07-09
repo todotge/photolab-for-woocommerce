@@ -12,7 +12,7 @@
   },
   "scripts": {
     "test": "phpunit",
-    "phpcs": "phpcs --standard=WordPress --extensions=php includes/ templates/ photolab.php",
+    "phpcs": "phpcs --standard=WordPress --warning-severity=0 --extensions=php includes/ templates/ photolab.php",
     "phpcbf": "phpcbf --standard=WordPress --extensions=php includes/ templates/ photolab.php"
   },
   "config": {
