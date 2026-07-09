@@ -27,6 +27,59 @@ jobs:
       - run: composer run phpstan
       - run: composer run test
 
+  phpstan-review:
+    name: PHPStan review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: photolab
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+      - run: composer install
+      - uses: reviewdog/action-phpstan@v1
+        with:
+          github_token: ${{ secrets.github_token }}
+          level: error
+          filter_mode: diff_context
+          fail_on_error: false
+          phpstan_args: "--memory-limit=2G"
+          workdir: photolab
+
+  phpcs-review:
+    name: PHPCS review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: photolab
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+      - run: composer install
+      - uses: reviewdog/action-phpcs@v1
+        with:
+          github_token: ${{ secrets.github_token }}
+          standard: WordPress
+          level: warning
+          filter_mode: diff_context
+          fail_on_error: false
+          phpcs_args: "--warning-severity=0 --extensions=php"
+          workdir: photolab
+
   css:
     name: Tailwind build
     runs-on: ubuntu-latest

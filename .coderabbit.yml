@@ -1,0 +1,34 @@
+# coderabbit.yml
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+  path_instructions:
+    - path: "**/*.php"
+      instructions: |
+        Questo è un plugin WordPress + WooCommerce.
+        - Usa WordPress Coding Standards e WooCommerce conventions.
+        - Le classi sono sotto namespace Photolab.
+        - Stati album: idle, uploading, watermarking, deleting, aborted.
+        - Stati foto: uploaded, watermarking, watermarked, failed, deleted.
+        - Transizioni stato: CAS (Compare-And-Swap) via State_Machine.
+        - Logger wraps wc_get_logger() con contesto strutturato.
+        - Route REST: namespace photolab/v1, extend WP_REST_Controller.
+        - Watermark_Processor: Imagick (preferred) o GD.
+        - Watermark_Job: batch async via Action Scheduler.
+        - Download_Guard: hook su woocommerce_product_file_download_path.
+        - Cleanup_Scheduler: job giornalieri per retention e recovery.
+        - Recovery_Scheduler: scan ogni 5 min per upload stuck.
+        - I metodi con $context: array passano il log context.
+        - Le funzioni WP globali (get_option, wpdb, etc.) sono chiamate nel namespace Photolab senza backslash.
+
+chat:
+  auto_reply: true
