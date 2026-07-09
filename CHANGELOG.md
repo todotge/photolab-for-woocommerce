@@ -1,9 +1,11 @@
 # Changelog
 
-## [2.2.5] — 2026-07-09
+## [2.2.5] — 2026-07-10
 
 - PHPStan level 6 integration with baseline
-- AI code review workflow (DeepSeek)
+- CI: reviewdog PR checks (PHPStan + PHPCS inline comments)
+- CI: CodeRabbit AI review with WordPress/WooCommerce context
+- CI: removed inaccurate DeepSeek review (3/5 false positives)
 - Automated ZIP build on tag
 - PR quality gates
 
