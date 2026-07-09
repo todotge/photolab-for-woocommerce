@@ -1,0 +1,4 @@
+#!/bin/sh
+# ponytail: pre-commit hook, skip with git commit --no-verify
+cd photolab
+composer run phpcs 2>/dev/null && composer run phpstan 2>/dev/null

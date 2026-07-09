@@ -15,12 +15,18 @@ WordPress + WooCommerce plugin per gestione e vendita massiva di album fotografi
 ## Tooling
 
 ```bash
-# Graphify (analisi codebase)
+# Graphify v0.9.7 (analisi codebase)
 graphify query "<domanda>"
 graphify path "<A>" "<B>"
+graphify explain "<concetto>"
+graphify update .
+graphify extract . --no-cluster
 
-# Graphify-temporal
-/media/luke/TODOT/axis_venv/bin/graphify-temporal enrich --git
+# Graphify-temporal v1.0.0
+PATH=/media/luke/TODOT/axis_venv/bin:$PATH
+graphify-temporal enrich --git
+graphify-temporal query "<search>"
+graphify-temporal impact "A" "B"
 
 # Plugin
 cd photolab && composer run test

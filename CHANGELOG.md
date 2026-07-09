@@ -1,0 +1,16 @@
+# Changelog
+
+## [2.2.5] — 2026-07-09
+
+- PHPStan level 6 integration with baseline
+- AI code review workflow (DeepSeek)
+- Automated ZIP build on tag
+- PR quality gates
+
+## [2.2.4] — Inline watermark
+
+- ...
+
+## [2.2.3] — Self-healing upload
+
+- ...

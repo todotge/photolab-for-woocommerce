@@ -28,19 +28,81 @@ Upload, watermark e creazione prodotti WC in singola pipeline inline.
 
 ## Tooling
 
+### Graphify v0.9.7 — Knowledge Graph
+
 ```bash
-# Graphify — knowledge graph
-graphify deep . --wiki        # dopo modifiche significative
-graphify update .             # dopo modifiche minori (AST-only)
-graphify query "<domanda>"    # risposte su codebase
+# Navigazione
+graphify query "<domanda>"        # risposte su codebase (BFS)
+graphify path "<A>" "<B>"         # shortest path tra due concetti
+graphify explain "<concetto>"     # spiegazione nodo e vicini
+graphify affected "X"             # reverse traversal — cosa impatta X
 
-# Graphify-temporal — arricchimento temporale
-/media/luke/TODOT/axis_venv/bin/graphify-temporal enrich --git
+# Estrazione
+graphify update .                 # dopo modifiche minori (AST-only, 0 costo API)
+graphify extract . --no-cluster   # estrazione completa headless
+graphify cluster-only .           # ri-clustering su graph esistente
+graphify label .                  # ri-nomina comunità (LLM)
 
-# Comandi utili
+# Merge e clone
+graphify clone <github-url>       # clona repo per graphify
+graphify merge-graphs <g1> <g2>   # merge due grafi cross-repo
+graphify merge-driver             # git merge driver per graph.json
+
+# Diagnostica
+graphify diagnose multigraph      # edge collapse risk
+graphify tree                     # collapsible tree HTML
+graphify export callflow-html     # architecture/call-flow HTML
+graphify benchmark [graph.json]   # token reduction metrics
+
+# Memory (save Q&A results)
+graphify save-result              # salva risultato query
+graphify reflect                  # aggrega risultati in LESSONS.md
+
+# Install
+graphify install --platform opencode  # installa skill in opencode
+graphify uninstall                # rimuovi da tutte le piattaforme
+```
+
+### Graphify-temporal v1.0.0 — Temporal Enrichment
+
+```bash
+PATH=/media/luke/TODOT/axis_venv/bin:$PATH
+
+# Enrich (arricchimento temporale)
+graphify-temporal enrich              # default: mtime
+graphify-temporal enrich --git        # da git history (clone-safe)
+graphify-temporal enrich --cross-file # edge cronologici cross-file
+graphify-temporal enrich --dry-run    # preview senza scrittura
+graphify-temporal enrich --since YYYY-MM-DD  # solo file recenti
+
+# Query
+graphify-temporal query "<search>"          # cerca nodi per nome
+graphify-temporal query --since YYYY-MM-DD  # filtra per data
+graphify-temporal query --order newest-first  # ordina
+graphify-temporal query --full               # tutti i nodi (non collapsed)
+
+# Timeline
+graphify-temporal timeline             # cammina preceded_by chain
+graphify-temporal timeline "<node_id>" # da nodo specifico
+graphify-temporal timeline --full      # mostra tutti i nodi
+
+# Root-cause tracing
+graphify-temporal impact "A" "B"       # connessioni tra due aree
+graphify-temporal impact "A"           # cosa è raggiungibile da A
+graphify-temporal impact "A" "B" --hops 5  # approfondisci
+graphify-temporal impact "A" "B" --json    # machine-readable
+
+# Stats
+graphify-temporal stats                # copertura temporale
+graphify-temporal stats --json         # JSON output
+```
+
+### Comandi Plugin
+
+```bash
 cd photolab && npm run build:css   # ricompila Tailwind
-cd photolab && composer run test   # PHPUnit
-cd photolab && composer run phpcs  # PHPCS
+cd photolab && composer run test   # PHPUnit (9 test)
+cd photolab && composer run phpcs  # PHPCS (--warning-severity=0)
 ```
 
 ## Skills
