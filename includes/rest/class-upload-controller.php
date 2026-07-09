@@ -1374,6 +1374,11 @@ class Upload_Controller extends \WP_REST_Controller {
 				);
 			} else {
 				$fsm->transition_photo( $photo_id, State_Machine::PHOTO_WATERMARKING, State_Machine::PHOTO_FAILED );
+				Logger::error(
+					sprintf( 'process_single_file() — watermark fallito: "%s".', $photo_name ),
+					$context
+				);
+				return sprintf( 'Watermark fallito per "%s".', $photo_name );
 			}
 		}
 
