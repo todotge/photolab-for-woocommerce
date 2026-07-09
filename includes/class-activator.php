@@ -272,7 +272,7 @@ class Activator {
 					$message,
 					'error'
 				);
-			} elseif ( true ) {
+			} else {
 				Logger::info(
 					sprintf( 'Activator::create_directories() — directory OK: %s', $dir ),
 					array( 'source' => 'photolab-activator' )
@@ -316,7 +316,7 @@ class Activator {
 				$message,
 				'error'
 			);
-		} elseif ( true ) {
+		} else {
 			Logger::info(
 				sprintf( 'Activator::write_htaccess() — .htaccess scritto in: %s (%d bytes)', $htaccess_path, $bytes ),
 				array( 'source' => 'photolab-activator' )
