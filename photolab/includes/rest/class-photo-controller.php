@@ -12,6 +12,11 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -67,13 +72,13 @@ class Photo_Controller extends \WP_REST_Controller {
 	 * @since 2.0.0
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return true|\WP_Error
+	 * @return bool|\WP_Error
 	 */
-	public function admin_permissions_check( \WP_REST_Request $request ): true|\WP_Error {
+	public function admin_permissions_check( \WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -124,7 +129,7 @@ class Photo_Controller extends \WP_REST_Controller {
 		if ( $album_id <= 0 ) {
 			return new \WP_Error(
 				'photolab_invalid_album',
-				__( 'Album ID non valido.', 'photolab' ),
+				__( 'Invalid album ID.', 'photolab' ),
 				array( 'status' => 400 )
 			);
 		}
@@ -136,7 +141,7 @@ class Photo_Controller extends \WP_REST_Controller {
 		if ( null === $album ) {
 			return new \WP_Error(
 				'photolab_not_found',
-				__( 'Album non trovato.', 'photolab' ),
+				__( 'Album not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -197,9 +202,9 @@ class Photo_Controller extends \WP_REST_Controller {
 			);
 		}
 
-		$pending   = (int) ( $row['pending']   ?? 0 );
+		$pending   = (int) ( $row['pending'] ?? 0 );
 		$completed = (int) ( $row['completed'] ?? 0 );
-		$failed    = (int) ( $row['failed']    ?? 0 );
+		$failed    = (int) ( $row['failed'] ?? 0 );
 
 		$data = array(
 			'album_id'  => $album_id,
@@ -233,3 +238,8 @@ class Photo_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

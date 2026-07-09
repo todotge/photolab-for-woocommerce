@@ -7,6 +7,11 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -37,6 +42,7 @@ class Upload_Controller extends \WP_REST_Controller {
 	/**
 	 * Register routes.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_routes(): void {
@@ -100,14 +106,15 @@ class Upload_Controller extends \WP_REST_Controller {
 	/**
 	 * Check that the current user is an admin.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return true|\WP_Error
+	 * @return bool|\WP_Error
 	 */
-	public function admin_permissions_check( \WP_REST_Request $request ): true|\WP_Error {
+	public function admin_permissions_check( \WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -177,6 +184,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$active_count = (int) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT COUNT(*) FROM `{$albums_table}`
 				 WHERE user_id = %d
 				   AND status IN ('uploading','watermarking')",
@@ -204,6 +212,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$dup_id = (int) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT id FROM `{$albums_table}`
 				 WHERE album_name = %s
 				   AND user_id    = %d
@@ -232,11 +241,11 @@ class Upload_Controller extends \WP_REST_Controller {
 		}
 
 		// 3. Resolve expiration to MySQL DATETIME (UTC midnight) or null.
-		//    Explicit '00:00:00' + UTC timezone: createFromFormat() otherwise
-		//    fills the unspecified time fields with the current wall-clock
-		//    time in the PHP default timezone, which drifted from the UTC
-		//    values used elsewhere (current_time('mysql', true)) and made
-		//    expiry fire hours early/late depending on when /start was called.
+		// Explicit '00:00:00' + UTC timezone: createFromFormat() otherwise
+		// fills the unspecified time fields with the current wall-clock
+		// time in the PHP default timezone, which drifted from the UTC
+		// values used elsewhere (current_time('mysql', true)) and made
+		// expiry fire hours early/late depending on when /start was called.
 		$expiration_dt    = \DateTime::createFromFormat( 'Y-m-d H:i:s', $expiration_date . ' 00:00:00', new \DateTimeZone( 'UTC' ) );
 		$expiration_value = ( '' !== $expiration_date && $expiration_dt instanceof \DateTime )
 			? $expiration_dt->format( 'Y-m-d H:i:s' )
@@ -245,11 +254,12 @@ class Upload_Controller extends \WP_REST_Controller {
 		$now = current_time( 'mysql', true );
 
 		// 4. Try existing row first — if there's an idle row with same name,
-		//    flip it to uploading via CAS (handles re-uploads to a previously
-		//    completed album owned by anyone — but pin user_id to current user).
+		// flip it to uploading via CAS (handles re-uploads to a previously
+		// completed album owned by anyone — but pin user_id to current user).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$existing = $wpdb->get_row(
 			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT id, status, user_id FROM `{$albums_table}` WHERE album_name = %s",
 				$album_name
 			)
@@ -299,7 +309,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				);
 				return new \WP_Error(
 					'album_uploading',
-					__( 'Album non in stato idle, riprova tra poco.', 'photolab' ),
+					__( 'Album is not in idle state, please try again later.', 'photolab' ),
 					array( 'status' => 409 )
 				);
 			}
@@ -326,7 +336,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				);
 				return new \WP_Error(
 					'photolab_db_error',
-					__( 'Errore creazione album nel database.', 'photolab' ),
+					__( 'Database error creating album.', 'photolab' ),
 					array( 'status' => 500 )
 				);
 			}
@@ -550,7 +560,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non valido.', 'photolab' ),
+				__( 'Invalid job ID.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -578,7 +588,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		// before scheduling the AS batch; later chunks add more photos while
 		// the worker drains earlier batches.
 		if (
-			State_Machine::ALBUM_UPLOADING    !== $album->status &&
+			State_Machine::ALBUM_UPLOADING !== $album->status &&
 			State_Machine::ALBUM_WATERMARKING !== $album->status
 		) {
 			Logger::warning(
@@ -606,12 +616,12 @@ class Upload_Controller extends \WP_REST_Controller {
 		// Distributed lock (FASE 8) — opportunistic protection against two
 		// `/upload/chunk` requests for the same album landing on different
 		// app servers simultaneously. Behaviour:
-		//   - With external object cache (Redis): atomic SET NX, second
-		//     caller is rejected with HTTP 423 Locked.
-		//   - Without external cache: best-effort transient fallback.
-		//   - Disabled via filter: no-op, identical to pre-FASE-8.
-		// CAS in `enqueue_watermark_batch` remains the final atomic guard,
-		// so any false negative here is harmless.
+		// - With external object cache (Redis): atomic SET NX, second
+		// caller is rejected with HTTP 423 Locked.
+		// - Without external cache: best-effort transient fallback.
+		// - Disabled via filter: no-op, identical to pre-FASE-8.
+		// Inline watermark (inside process_single_file) handles the photo-level
+		// CAS guard, so any false negative here is harmless.
 		$lock_key      = 'photolab_chunk_' . $job_id;
 		$lock_acquired = Lock::acquire( $lock_key, 60 );
 		if ( ! $lock_acquired ) {
@@ -667,45 +677,63 @@ class Upload_Controller extends \WP_REST_Controller {
 		$expiration_date = $album->expiration_date ?? null;
 		$price           = (float) get_option( "photolab_album_{$job_id}_price", 0 );
 
+		// Validate term_id matches the album's stored category term.
+		if ( (int) $album->term_id !== $term_id ) {
+			Logger::warning(
+				sprintf( 'Upload_Controller::chunk_locked — term_id mismatch album=%d expected=%d got=%d.', $job_id, (int) $album->term_id, $term_id ),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_term_mismatch',
+				__( 'Category ID does not match the album.', 'photolab' ),
+				array( 'status' => 400 )
+			);
+		}
+
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
 		// Refresh heartbeat opportunistically — avoids stale aborts mid-batch.
+		// Status guard already passed in chunk_inner() (uploading || watermarking).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$wpdb->update(
 			$albums_table,
 			array( 'last_heartbeat' => current_time( 'mysql', true ) ),
-			array( 'id' => $job_id, 'status' => State_Machine::ALBUM_UPLOADING ),
+			array( 'id' => $job_id ),
 			array( '%s' ),
-			array( '%d', '%s' )
+			array( '%d' )
 		);
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( empty( $_FILES['files'] ) ) {
 			Logger::error( 'Upload_Controller::chunk() — nessun file ricevuto nel chunk.', $context );
 			return new \WP_Error(
 				'photolab_no_files',
-				__( 'Nessun file ricevuto nel chunk.', 'photolab' ),
+				__( 'No files received in chunk.', 'photolab' ),
 				array( 'status' => 400 )
 			);
 		}
 
 		// Normalise $_FILES['files'] into an array of individual file arrays.
-		$files        = $this->normalise_files( $_FILES['files'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$files        = $this->normalise_files( $_FILES['files'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
 		$photos_table = $wpdb->prefix . 'Photolab_photos';
 		$upload_dir   = wp_upload_dir();
 		$base         = trailingslashit( $upload_dir['basedir'] ) . 'Photolab';
 		$base_url     = trailingslashit( $upload_dir['baseurl'] ) . 'Photolab';
 
-		$processed         = 0;
-		$errors            = array();
-		$queued_photo_ids  = array();
+		$processed = 0;
+		$errors    = array();
 
-		// Ensure per-album originals directory exists. Watermark output dir is
-		// created lazily inside the async Watermark_Job worker.
+		$watermark_snapshot = (string) ( $album->watermark_snapshot ?? '' );
+
+		// Ensure per-album originals directory exists.
 		$safe_album = sanitize_file_name( $album_name );
 		$photos_dir = "{$base}/photos/{$safe_album}";
 		wp_mkdir_p( $photos_dir );
 
-		// Disable slow third-party hooks during batch.
+		// Disable slow third-party hooks during batch; restore after.
+		global $wp_filter;
+		// ponytail: save/restore instead of permanent remove_all_filters.
+		$saved_wc_hook = $wp_filter['woocommerce_after_product_object_save'] ?? null;
 		remove_all_filters( 'woocommerce_after_product_object_save' );
 
 		foreach ( $files as $file ) {
@@ -732,8 +760,10 @@ class Upload_Controller extends \WP_REST_Controller {
 					$price,
 					$expiration_date,
 					$photos_dir,
+					$base,
 					$base_url,
 					$photos_table,
+					$watermark_snapshot,
 					$context
 				);
 			} catch ( \Throwable $e ) {
@@ -743,37 +773,30 @@ class Upload_Controller extends \WP_REST_Controller {
 
 			if ( is_int( $result ) && $result > 0 ) {
 				++$processed;
-				$queued_photo_ids[] = $result;
 			} elseif ( 'duplicate' !== $result ) {
 				$errors[] = (string) $result;
 			}
 		}
 
-		// Schedule the async watermark batch for any photos inserted in this
-		// chunk. Watermarking is fully decoupled from the upload pipeline so
-		// the HTTP response returns within seconds even on large chunks.
-		if ( ! empty( $queued_photo_ids ) ) {
-			$enqueue_error = $this->enqueue_watermark_batch( $job_id, $queued_photo_ids, $context );
-			if ( null !== $enqueue_error ) {
-				return $enqueue_error;
-			}
+		// Restore third-party WC hooks removed before the loop.
+		if ( null !== $saved_wc_hook ) {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$wp_filter['woocommerce_after_product_object_save'] = $saved_wc_hook;
 		}
 
 		Logger::info(
 			sprintf(
-				'Upload_Controller::chunk() — completato. Processati: %d, Errori: %d, Enqueued: %d.',
+				'Upload_Controller::chunk() — completato. Processati: %d, Errori: %d.',
 				$processed,
-				count( $errors ),
-				count( $queued_photo_ids )
+				count( $errors )
 			),
 			$context
 		);
 
 		$response_data = array(
-			'processed'        => $processed,
-			'total'            => count( $files ),
-			'errors'           => $errors,
-			'queued_photo_ids' => $queued_photo_ids,
+			'processed' => $processed,
+			'total'     => count( $files ),
+			'errors'    => $errors,
 		);
 
 		// Cache the successful response under the idempotency key so a client
@@ -879,120 +902,6 @@ class Upload_Controller extends \WP_REST_Controller {
 	}
 
 	/**
-	 * Promote the album to `watermarking` and enqueue the async watermark job.
-	 *
-	 * The album CAS is `uploading → watermarking`. A failure means another
-	 * actor (recovery cron, concurrent chunk) already moved the album to a
-	 * different state; the chunk fails with HTTP 409 so the client can react.
-	 *
-	 * On success the AS job is scheduled in the dedicated
-	 * `photolab_album_{album_id}` group, which keeps every album's batches
-	 * isolated from the others (FASE 4 multi-upload prerequisite).
-	 *
-	 * @since 2.0.0
-	 *
-	 * @param int   $album_id  Album id.
-	 * @param array $photo_ids Photo ids inserted by this chunk.
-	 * @param array $context   Logger context.
-	 * @return \WP_Error|null  WP_Error when the CAS fails, null on success.
-	 */
-	private function enqueue_watermark_batch( int $album_id, array $photo_ids, array $context ): ?\WP_Error {
-		$fsm = new State_Machine();
-
-		// CAS uploading → watermarking. Idempotent: if we're already in
-		// `watermarking` (multi-chunk session) the second CAS returns false
-		// and we proceed straight to enqueue.
-		$transitioned = $fsm->transition_album(
-			$album_id,
-			State_Machine::ALBUM_UPLOADING,
-			State_Machine::ALBUM_WATERMARKING
-		);
-
-		if ( ! $transitioned ) {
-			$current = $fsm->get_album( $album_id );
-			$status  = $current ? (string) $current->status : 'unknown';
-
-			if ( State_Machine::ALBUM_WATERMARKING !== $status ) {
-				Logger::warning(
-					sprintf(
-						'Upload_Controller::enqueue_watermark_batch — CAS uploading→watermarking fallita album=%d status=%s.',
-						$album_id,
-						$status
-					),
-					$context
-				);
-				return new \WP_Error(
-					'photolab_invalid_state',
-					sprintf(
-						/* translators: %s = current album status */
-						__( 'Album in stato "%s", chunk rifiutato.', 'photolab' ),
-						$status
-					),
-					array(
-						'status'       => 409,
-						'album_status' => $status,
-					)
-				);
-			}
-		}
-
-		if ( ! function_exists( 'WC' ) || ! WC()->queue() ) {
-			Logger::error(
-				sprintf( 'Upload_Controller::enqueue_watermark_batch — WC()->queue() non disponibile album=%d.', $album_id ),
-				$context
-			);
-			return new \WP_Error(
-				'photolab_queue_unavailable',
-				__( 'Coda Action Scheduler non disponibile.', 'photolab' ),
-				array( 'status' => 500 )
-			);
-		}
-
-		$action_id = WC()->queue()->schedule_single(
-			time(),
-			'photolab_watermark_batch',
-			array(
-				'album_id'  => $album_id,
-				'photo_ids' => $photo_ids,
-			),
-			"photolab_album_{$album_id}"
-		);
-
-		// WC_Queue_Interface::schedule_single() returns 0 on failure (never
-		// throws). Left unchecked, the album sits in 'watermarking' with its
-		// photos still 'uploaded' and no AS job ever claims them — no cron
-		// covers that combination (daily cleanup §6.1.2 only rescues photos
-		// already claimed, i.e. photo_status='watermarking').
-		if ( ! $action_id ) {
-			Logger::error(
-				sprintf(
-					'Upload_Controller::enqueue_watermark_batch — schedule_single fallito album=%d photos=%d.',
-					$album_id,
-					count( $photo_ids )
-				),
-				$context
-			);
-			return new \WP_Error(
-				'photolab_enqueue_failed',
-				__( 'Impossibile accodare il job di watermark. Riprova.', 'photolab' ),
-				array( 'status' => 500 )
-			);
-		}
-
-		Logger::info(
-			sprintf(
-				'Upload_Controller::enqueue_watermark_batch — album=%d photos=%d action_id=%d.',
-				$album_id,
-				count( $photo_ids ),
-				(int) $action_id
-			),
-			$context
-		);
-
-		return null;
-	}
-
-	/**
 	 * GET /upload/status
 	 *
 	 * Returns current upload progress for a given job.
@@ -1068,6 +977,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$processed = (int) $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT COUNT(*) FROM {$photos_table} WHERE album_name = %s",
 				$album->album_name
 			)
@@ -1135,7 +1045,7 @@ class Upload_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non valido.', 'photolab' ),
+				__( 'Invalid job ID.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -1201,7 +1111,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				'album_status' => $status,
 				'message'      => sprintf(
 					/* translators: %s = current album status */
-					__( 'Album già in stato "%s", complete è no-op.', 'photolab' ),
+					__( 'Album already in "%s" state, complete is a no-op.', 'photolab' ),
 					$status
 				),
 			),
@@ -1257,30 +1167,25 @@ class Upload_Controller extends \WP_REST_Controller {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Process a single uploaded file through the synchronous portion of the
-	 * pipeline: MIME check → SHA256 dedup → wp_handle_upload → WC product.
+	 * Process a single uploaded file through the full pipeline:
+	 * MIME → SHA256 dedup → wp_handle_upload → WC product → inline watermark.
 	 *
-	 * Watermarking, Media Library attachment, and featured-image attachment
-	 * are deliberately deferred to the asynchronous Watermark_Job worker
-	 * (FASE 3). The DB row is inserted with `photo_status='uploaded'` and
-	 * NULL `watermark_url`/`attachment_id`; the worker fills them in once
-	 * compositing succeeds.
+	 * @since 2.2.3 Inline watermark added.
 	 *
-	 * @since 2.0.0 Watermark step removed; method now returns the inserted
-	 *              photo_id on success.
-	 *
-	 * @param array       $file            Single file entry from normalised $_FILES.
-	 * @param int         $album_id        Album DB id (FK into photos.album_id).
-	 * @param string      $album_name      Album display name.
-	 * @param string      $safe_album      Sanitized album name for filesystem use.
-	 * @param int         $term_id         WC product_cat term ID.
-	 * @param float       $price           Product price.
-	 * @param string|null $expiration_date Expiration datetime (Y-m-d H:i:s) or null.
-	 * @param string      $photos_dir      Absolute path for original photos.
-	 * @param string      $base_url        Base URL for Photolab uploads.
-	 * @param string      $photos_table    Full DB table name for photos.
-	 * @param array       $context         Logger context.
-	 * @return int|string                  int = inserted photo_id, 'duplicate' = skipped, string = error message.
+	 * @param array       $file               Single file entry from normalised $_FILES.
+	 * @param int         $album_id           Album DB id.
+	 * @param string      $album_name         Album display name.
+	 * @param string      $safe_album         Sanitized album name for filesystem use.
+	 * @param int         $term_id            WC product_cat term ID.
+	 * @param float       $price              Product price.
+	 * @param string|null $expiration_date    Expiration datetime (Y-m-d H:i:s) or null.
+	 * @param string      $photos_dir         Absolute path for original photos.
+	 * @param string      $base               Base path for Photolab uploads.
+	 * @param string      $base_url           Base URL for Photolab uploads.
+	 * @param string      $photos_table       Full DB table name for photos.
+	 * @param string      $watermark_snapshot Path to watermark snapshot ('' if none).
+	 * @param array       $context            Logger context.
+	 * @return int|string                     int = inserted photo_id, 'duplicate' = skipped, string = error message.
 	 */
 	private function process_single_file(
 		array $file,
@@ -1291,8 +1196,10 @@ class Upload_Controller extends \WP_REST_Controller {
 		float $price,
 		?string $expiration_date,
 		string $photos_dir,
+		string $base,
 		string $base_url,
 		string $photos_table,
+		string $watermark_snapshot,
 		array $context
 	): int|string {
 		global $wpdb;
@@ -1316,6 +1223,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$existing_id = $wpdb->get_var(
 			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				"SELECT id FROM {$photos_table} WHERE file_hash = %s AND album_name = %s",
 				$hash,
 				$album_name
@@ -1329,7 +1237,7 @@ class Upload_Controller extends \WP_REST_Controller {
 
 		// Step c: move original into photos/<Album>/ via wp_handle_upload.
 		$upload_overrides = array(
-			'test_form' => false,
+			'test_form'  => false,
 			'upload_dir' => static function () use ( $photos_dir, $base_url, $safe_album ) {
 				return array(
 					'path'    => $photos_dir,
@@ -1351,7 +1259,8 @@ class Upload_Controller extends \WP_REST_Controller {
 			return $moved['error'];
 		}
 
-		$original_url = $moved['url'];
+		$original_url  = $moved['url'];
+		$original_file = $moved['file'];
 
 		// Step d: create the WC product up-front (no featured image yet —
 		// Watermark_Job sets the thumbnail once the watermarked copy lands).
@@ -1365,7 +1274,7 @@ class Upload_Controller extends \WP_REST_Controller {
 				array(
 					'name' => $photo_name,
 					'file' => $original_url,
-					'id'   => md5( $original_url ),
+					'id'   => 'pl_' . wp_hash( $original_url ),
 				),
 			)
 		);
@@ -1408,10 +1317,70 @@ class Upload_Controller extends \WP_REST_Controller {
 				sprintf( 'process_single_file() — errore INSERT foto "%s": %s', $photo_name, $wpdb->last_error ),
 				$context
 			);
+			// Remove orphan WC product (saved above) to prevent data incosistency.
+			wp_delete_post( $product_id, true );
 			return sprintf( 'Errore salvataggio DB per "%s".', $photo_name );
 		}
 
 		$photo_id = (int) $wpdb->insert_id;
+
+		// Step f: inline watermark — apply, insert into Media Library, attach
+		// to product, and advance photo to `watermarked`. Runs right inside the
+		// chunk request so there's no AS dependency.
+		// ponytail: CAS guards cover all race conditions; no external queue needed.
+		$watermarked_dir = "{$base}/watermarked/{$safe_album}";
+		wp_mkdir_p( $watermarked_dir );
+
+		$wm_filename  = wp_unique_filename( $watermarked_dir, wp_basename( $original_file ) );
+		$wm_full_path = trailingslashit( $watermarked_dir ) . $wm_filename;
+
+		$fsm = new State_Machine();
+
+		// CAS uploaded → watermarking (idempotent — skips if another worker claimed it).
+		if ( $fsm->transition_photo( $photo_id, State_Machine::PHOTO_UPLOADED, State_Machine::PHOTO_WATERMARKING ) ) {
+			$apply_result = Watermark_Processor::apply( $original_file, $watermark_snapshot, $wm_full_path, $context );
+
+			if ( true === $apply_result ) {
+				$wm_url = trailingslashit( $base_url ) . 'watermarked/' . $safe_album . '/' . $wm_filename;
+
+				$mime          = wp_check_filetype( $wm_full_path );
+				$attachment_id = wp_insert_attachment(
+					array(
+						'post_title'     => pathinfo( $wm_filename, PATHINFO_FILENAME ),
+						'post_mime_type' => $mime['type'] ?? 'image/jpeg',
+						'post_status'    => 'inherit',
+					),
+					$wm_full_path
+				);
+
+				if ( is_wp_error( $attachment_id ) || 0 === (int) $attachment_id ) {
+					$attachment_id = 0;
+				}
+
+				if ( $product_id > 0 && $attachment_id > 0 ) {
+					set_post_thumbnail( $product_id, $attachment_id );
+					Watermark_Job::generate_thumbnail_meta( $attachment_id, $wm_full_path );
+				}
+
+				// CAS watermarking → watermarked.
+				$fsm->transition_photo(
+					$photo_id,
+					State_Machine::PHOTO_WATERMARKING,
+					State_Machine::PHOTO_WATERMARKED,
+					array(
+						'watermark_url' => $wm_url,
+						'attachment_id' => max( 0, (int) $attachment_id ),
+					)
+				);
+			} else {
+				$fsm->transition_photo( $photo_id, State_Machine::PHOTO_WATERMARKING, State_Machine::PHOTO_FAILED );
+				Logger::error(
+					sprintf( 'process_single_file() — watermark fallito: "%s".', $photo_name ),
+					$context
+				);
+				return sprintf( 'Watermark fallito per "%s".', $photo_name );
+			}
+		}
 
 		Logger::info(
 			sprintf(
@@ -1561,3 +1530,8 @@ class Upload_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

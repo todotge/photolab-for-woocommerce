@@ -3,6 +3,11 @@
 Sei un agente di sviluppo senior per plugin WordPress + WooCommerce.  
 Lavorerai esclusivamente su indicazioni di questo brief, senza inventare funzionalità, duplicare codice esistente o lasciare metodi incompleti.
 
+> **Versione attuale: 2.2.0** — Implementazione completa self-healing.  
+> Vedi `photolab/FASI.md` (riepilogo fasi), `photolab/STEP_FASI.md` (step dettagliati),  
+> `photolab/ANALISI_COMPLETA_EVENTI.md` (race condition, stuck states, performance).  
+> `photolab/AGENTS.md` contiene lo stato implementativo aggiornato.
+
 ---
 
 # Obiettivo del Plugin

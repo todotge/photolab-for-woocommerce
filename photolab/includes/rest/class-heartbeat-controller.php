@@ -11,6 +11,11 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -66,13 +71,13 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 	 * @since 2.0.0
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return true|\WP_Error
+	 * @return bool|\WP_Error
 	 */
-	public function admin_permissions_check( \WP_REST_Request $request ): true|\WP_Error {
+	public function admin_permissions_check( \WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -125,7 +130,7 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 		if ( $job_id <= 0 ) {
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non valido.', 'photolab' ),
+				__( 'Invalid job ID.', 'photolab' ),
 				array( 'status' => 400 )
 			);
 		}
@@ -139,18 +144,18 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
-		// Fast path — refresh heartbeat only when uploading + owner matches.
+		// Fast path — refresh heartbeat when uploading or watermarking.
+		// Omitting status filter: if the album exists + user owns it, the
+		// heartbeat is always meaningful. The slow path below distinguishes
+		// aborted from other non-active states for the client.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$updated = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE `{$albums_table}`
 				 SET last_heartbeat = %s
-				 WHERE id      = %d
-				   AND status  = %s
-				   AND user_id = %d",
+				 WHERE id = %d AND user_id = %d",
 				current_time( 'mysql', true ),
 				$job_id,
-				State_Machine::ALBUM_UPLOADING,
 				$user_id
 			)
 		);
@@ -184,7 +189,7 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 		if ( null === $album ) {
 			return new \WP_Error(
 				'photolab_invalid_job',
-				__( 'Job ID non trovato.', 'photolab' ),
+				__( 'Job not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -253,3 +258,8 @@ class Heartbeat_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

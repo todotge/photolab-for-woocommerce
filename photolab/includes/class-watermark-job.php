@@ -22,6 +22,8 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -96,7 +98,7 @@ class Watermark_Job {
 	 * @param array $photo_ids Photo ids in the batch.
 	 * @return void
 	 *
-	 * @throws \Throwable Rethrown to signal AS to retry the batch.
+	 * @throws \RuntimeException When a photo in the batch fails.
 	 */
 	private static function process_batch_inner( int $album_id, array $photo_ids ): void {
 		global $wpdb;
@@ -106,7 +108,7 @@ class Watermark_Job {
 			'album_id' => $album_id,
 		);
 
-		$album_id = (int) $album_id;
+		$album_id  = (int) $album_id;
 		$photo_ids = array_values( array_filter( array_map( 'intval', $photo_ids ), static fn( $v ) => $v > 0 ) );
 
 		if ( $album_id <= 0 || empty( $photo_ids ) ) {
@@ -121,7 +123,7 @@ class Watermark_Job {
 		$attempt     = (int) get_option( $attempt_key, 0 ) + 1;
 		update_option( $attempt_key, $attempt, false );
 
-		/** @var int $max_retries */
+		/* @var int $max_retries */
 		$max_retries = (int) apply_filters( 'photolab_watermark_max_retries', self::DEFAULT_MAX_RETRIES );
 		if ( $max_retries < 1 ) {
 			$max_retries = self::DEFAULT_MAX_RETRIES;
@@ -167,18 +169,45 @@ class Watermark_Job {
 			return;
 		}
 
-		$watermark_path = (string) ( $album->watermark_snapshot ?? '' );
-		$album_name     = (string) $album->album_name;
-		$safe_album     = sanitize_file_name( $album_name );
-		$upload_dir     = wp_upload_dir();
-		$base           = trailingslashit( $upload_dir['basedir'] ) . 'Photolab';
-		$base_url       = trailingslashit( $upload_dir['baseurl'] ) . 'Photolab';
+		$watermark_path  = (string) ( $album->watermark_snapshot ?? '' );
+		$album_name      = (string) $album->album_name;
+		$safe_album      = sanitize_file_name( $album_name );
+		$upload_dir      = wp_upload_dir();
+		$base            = trailingslashit( $upload_dir['basedir'] ) . 'Photolab';
+		$base_url        = trailingslashit( $upload_dir['baseurl'] ) . 'Photolab';
 		$watermarked_dir = "{$base}/watermarked/{$safe_album}";
 
 		wp_mkdir_p( $watermarked_dir );
 
-		$photos_table    = $wpdb->prefix . 'Photolab_photos';
-		$last_exception  = null;
+		$photos_table   = $wpdb->prefix . 'Photolab_photos';
+		$last_exception = null;
+
+		// ponytail: register shutdown handler that CAS watermarking→failed on
+		// fatal errors (E_ERROR from memory_limit). try/catch cannot catch PHP
+		// fatals; this is the only way to mark the current photo as failed and
+		// avoid permanent stuck state. Raw SQL because State_Machine may not
+		// survive memory exhaustion.
+		$current_photo_id = 0;
+		register_shutdown_function(
+			function () use ( &$current_photo_id ) {
+				$error = error_get_last();
+				if ( ! $error || ! in_array( $error['type'], array( E_ERROR, E_CORE_ERROR, E_USER_ERROR ), true ) || $current_photo_id <= 0 ) {
+					return;
+				}
+				global $wpdb;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+				$wpdb->update(
+					$wpdb->prefix . 'Photolab_photos',
+					array( 'photo_status' => 'failed' ),
+					array(
+						'id'           => $current_photo_id,
+						'photo_status' => 'watermarking',
+					),
+					array( '%s' ),
+					array( '%d', '%s' )
+				);
+			}
+		);
 
 		foreach ( $photo_ids as $photo_id ) {
 			if ( function_exists( 'set_time_limit' ) ) {
@@ -222,6 +251,10 @@ class Watermark_Job {
 				continue;
 			}
 
+			// Track for shutdown handler — set AFTER CAS so we only try to
+			// recover photos actually in `watermarking` state.
+			$current_photo_id = $photo_id;
+
 			try {
 				$photo_name = (string) $photo->photo_name;
 				$file_url   = (string) $photo->file_url;
@@ -247,11 +280,11 @@ class Watermark_Job {
 				$wm_url = trailingslashit( $base_url ) . 'watermarked/' . $safe_album . '/' . $wm_filename;
 
 				// Insert into Media Library (no metadata generation — deliberate, ~150ms saved).
-				$mime = wp_check_filetype( $wm_full_path );
+				$mime          = wp_check_filetype( $wm_full_path );
 				$attachment_id = wp_insert_attachment(
 					array(
 						'post_title'     => pathinfo( $wm_filename, PATHINFO_FILENAME ),
-						'post_mime_type' => $mime['type'] ?: 'image/jpeg',
+						'post_mime_type' => $mime['type'] ?? 'image/jpeg',
 						'post_status'    => 'inherit',
 					),
 					$wm_full_path
@@ -266,23 +299,22 @@ class Watermark_Job {
 					set_post_thumbnail( $product_id, (int) $attachment_id );
 				}
 
-				// Generate attachment metadata so WordPress/WooCommerce can
-				// serve named image sizes (woocommerce_thumbnail etc.). Without
-				// `_wp_attachment_metadata` in postmeta, product images don't
-				// render on the frontend shop/category/single-product pages.
-				//
-				// This was deliberately skipped before (~150ms saving per photo),
-				// but the trade-off breaks the core e-commerce use case. The
-				// watermark job runs async in background (Action Scheduler) so
-				// the user-facing upload speed is not affected.
-				$attach_file = get_attached_file( (int) $attachment_id );
-				if ( $attach_file && file_exists( $attach_file ) ) {
-					require_once ABSPATH . 'wp-admin/includes/image.php';
-					$meta = wp_generate_attachment_metadata( (int) $attachment_id, $attach_file );
-					if ( ! empty( $meta ) && ! is_wp_error( $meta ) ) {
-						wp_update_attachment_metadata( (int) $attachment_id, $meta );
+				// Generate only `woocommerce_thumbnail`. — the single intermediate
+				// size WooCommerce actually needs for frontend shop/category
+				// grids. The full-resolution watermarked file serves all other
+				// contexts (single product page zoom, lightbox, downloads).
+				// Skipping the other 8-10 sizes saves ~50s per photo.
+				self::generate_thumbnail_meta( (int) $attachment_id, $wm_full_path );
+
+				// ponytail: clear Imagick global pixel cache without reloading the file.
+				if ( class_exists( '\Imagick' ) && method_exists( '\Imagick', 'clearResources' ) ) {
+					try {
+						\Imagick::clearResources();
+					} catch ( \Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+						// No action needed.
 					}
 				}
+				gc_collect_cycles();
 
 				// CAS watermarking → watermarked.
 				$finalised = $fsm->transition_photo(
@@ -564,7 +596,69 @@ class Watermark_Job {
 
 		return $basedir . substr( $url, strlen( $baseurl ) );
 	}
+
+	/**
+	 * Generate attachment metadata with only the woocommerce_thumbnail size.
+	 *
+	 * Replaces the expensive wp_generate_attachment_metadata() call (which
+	 * generates 8-10 intermediate sizes per photo, ~50s of CPU) with targeted
+	 * woocommerce_thumbnail generation (~5s). Product thumbnails render
+	 * correctly on frontend shop/category pages. Full-size and other Woo
+	 * image sizes fall back to the original watermarked file.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param int    $attachment_id Media Library attachment ID.
+	 * @param string $file_path     Absolute path to the watermarked file.
+	 * @return array Empty array on failure, metadata array with 'sizes' on success.
+	 */
+	public static function generate_thumbnail_meta( int $attachment_id, string $file_path ): array {
+		if ( ! file_exists( $file_path ) ) {
+			return array();
+		}
+
+		$editor = wp_get_image_editor( $file_path );
+		if ( is_wp_error( $editor ) ) {
+			return array();
+		}
+
+		$size   = wc_get_image_size( 'woocommerce_thumbnail' );
+		$width  = (int) ( $size['width'] ?? 300 );
+		$height = (int) ( $size['height'] ?? 300 );
+		$crop   = ! empty( $size['crop'] );
+
+		$result = $editor->resize( $width, $height, $crop );
+		if ( is_wp_error( $result ) || false === $result ) {
+			return array();
+		}
+
+		$saved = $editor->save();
+		if ( is_wp_error( $saved ) || empty( $saved['file'] ) ) {
+			return array();
+		}
+
+		$meta = array(
+			'width'  => (int) ( $saved['width'] ?? $width ),
+			'height' => (int) ( $saved['height'] ?? $height ),
+			'file'   => wp_basename( $file_path ),
+			'sizes'  => array(
+				'woocommerce_thumbnail' => array(
+					'file'      => wp_basename( $saved['file'] ),
+					'width'     => (int) ( $saved['width'] ?? $width ),
+					'height'    => (int) ( $saved['height'] ?? $height ),
+					'mime-type' => $saved['mime'] ?? 'image/jpeg',
+				),
+			),
+		);
+
+		wp_update_attachment_metadata( $attachment_id, $meta );
+
+		return $meta;
+	}
 }
 
 // Hook registration — process_batch is the AS callback for photolab_watermark_batch.
 add_action( 'photolab_watermark_batch', array( Watermark_Job::class, 'process_batch' ), 10, 2 );
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

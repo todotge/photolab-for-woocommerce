@@ -1,0 +1,92 @@
+{
+  "mcpServers": {
+    "openmemory": {
+      "type": "sse",
+      "url": "http://localhost:8765/mcp/openmemory/sse/user"
+    },
+    "mysql_aidica": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_aidica",
+        "MYSQL_PASS": "cdO_o{{Ghmin",
+        "MYSQL_DB": "santacruzfotolab_aidica_photo_seller"
+      }
+    },
+    "mysql_friends": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_friendsoftheocean"
+      }
+    },
+    "mysql_kontraola": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_kontraola"
+      }
+    },
+    "mysql_santacruzfotolab": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_wp_a0il7"
+      }
+    },
+    "mysql_franz": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "santacruzfotolab.com",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "santacruzfotolab_active",
+        "MYSQL_PASS": "5mDn+1Q7OUb#",
+        "MYSQL_DB": "santacruzfotolab_franz"
+      }
+    },
+    "mysql_neoagent": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@benborla29/mcp-server-mysql"
+      ],
+      "env": {
+        "MYSQL_HOST": "srv1467.hstgr.io",
+        "MYSQL_PORT": "3306",
+        "MYSQL_USER": "u804548507_ys2iP",
+        "MYSQL_PASS": "arg434&YD674.@ywdf",
+        "MYSQL_DB": "u804548507_LizTI"
+      }
+    }
+  }
+}

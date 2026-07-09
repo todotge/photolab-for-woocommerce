@@ -413,6 +413,7 @@
 				await apiFetch( '/command/upload/complete', { method: 'POST', body: completeBody } );
 			} catch ( completeErr ) {
 				console.error( 'Multidomain /command/upload/complete error:', completeErr.message );
+				showAlert( 'Foto caricate, ma la finalizzazione non è confermata. Il satellite recupererà tra qualche minuto.', true );
 			}
 
 			if ( elUploadStatus ) elUploadStatus.style.display = 'none';
