@@ -385,7 +385,7 @@ class Logger {
 		}
 
 		// ponytail: single-pass preg_match replaces O(n*m) nested loop.
-		$pattern = '/' . implode( '|', array_map( 'preg_quote', $hints ) ) . '/i';
+		$pattern = '/' . implode( '|', array_map( static fn( $h ) => preg_quote( $h, '/' ), $hints ) ) . '/i';
 
 		foreach ( $context as $key => $value ) {
 			if ( is_string( $key ) && preg_match( $pattern, $key ) ) {
