@@ -371,9 +371,9 @@ class Watermark_Processor {
 		$cmd[] = $dest_path;
 
 		$descriptors = array(
-			0 => array( 'pipe', 'r' ),  // stdin
-			1 => array( 'pipe', 'w' ),  // stdout
-			2 => array( 'pipe', 'w' ),  // stderr
+			0 => array( 'pipe', 'r' ),  // stdin.
+			1 => array( 'pipe', 'w' ),  // stdout.
+			2 => array( 'pipe', 'w' ),  // stderr.
 		);
 
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open

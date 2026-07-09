@@ -436,8 +436,9 @@ class Album_Controller extends \WP_REST_Controller {
 				++$deleted_photos;
 			}
 
-			$offset += $limit;
-		} while ( count( $photos ) === $limit );
+			$photos_count = count( $photos );
+			$offset      += $limit;
+		} while ( $photos_count === $limit );
 
 		Logger::info(
 			sprintf(
