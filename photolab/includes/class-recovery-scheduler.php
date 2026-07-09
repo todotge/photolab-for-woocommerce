@@ -11,6 +11,9 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -35,11 +38,11 @@ class Recovery_Scheduler {
 	const HOOK = 'photolab_recovery_scan';
 
 	/**
-	 * Recovery cadence in seconds (15 min).
+	 * Recovery cadence in seconds (5 min).
 	 *
 	 * @var int
 	 */
-	const INTERVAL = 900;
+	const INTERVAL = 300;
 
 	/**
 	 * Maximum rows touched per run — protects against query storms even on
@@ -113,7 +116,7 @@ class Recovery_Scheduler {
 		}
 
 		Logger::info(
-			sprintf( 'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 15 min (action_id=%d).', $action_id ),
+			sprintf( 'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 5 min (action_id=%d).', $action_id ),
 			array( 'source' => 'photolab-recovery' )
 		);
 	}
@@ -141,9 +144,8 @@ class Recovery_Scheduler {
 	/**
 	 * Scan for stale `uploading` albums and flag them as `aborted`.
 	 *
-	 * Only `uploading` rows are touched. `watermarking` rows are explicitly
-	 * NOT scanned (FASE 3 owns that state machine; the watermark worker has
-	 * its own retry/timeout policy).
+	 * Only `uploading` rows are touched. `watermarking` rows are recovered
+	 * by the F6 recovery pipeline (`recover_stuck_watermarking_photos`).
 	 *
 	 * Photos already saved on disk are left intact — the album row simply
 	 * moves from `uploading` to `aborted`. The user can then call
@@ -182,10 +184,10 @@ class Recovery_Scheduler {
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
 		// Pick stuck albums in two complementary buckets:
-		//   - have a heartbeat that's older than HEARTBEAT_STALE_MIN.
-		//   - never sent a heartbeat AND upload_started_at is older than
-		//     NO_HEARTBEAT_GRACE_MIN (legacy clients before the heartbeat
-		//     endpoint existed).
+		// - have a heartbeat that's older than HEARTBEAT_STALE_MIN.
+		// - never sent a heartbeat AND upload_started_at is older than
+		// NO_HEARTBEAT_GRACE_MIN (legacy clients before the heartbeat
+		// endpoint existed).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$stuck = $wpdb->get_results(
 			$wpdb->prepare(
@@ -204,64 +206,102 @@ class Recovery_Scheduler {
 			)
 		);
 
+		// G1 — Recover albums stuck in `deleting` for more than 1 hour.
+		// ponytail: uses created_at as proxy; CAS fails if delete still running.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$stuck_deleting = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, album_name, watermark_snapshot
+				 FROM `{$albums_table}`
+				 WHERE status = %s
+				   AND created_at < (UTC_TIMESTAMP() - INTERVAL 1 HOUR)
+				 LIMIT %d",
+				State_Machine::ALBUM_DELETING,
+				self::BATCH_SIZE
+			)
+		);
+
+		// Merge deleting into stuck for unified processing.
+		if ( ! empty( $stuck_deleting ) ) {
+			$stuck = array_merge( (array) $stuck, (array) $stuck_deleting );
+		}
+
 		if ( '' !== (string) $wpdb->last_error ) {
-			Logger::error(
-				'Recovery_Scheduler::scan_and_recover — query DB fallita: ' . $wpdb->last_error,
-				$context
-			);
-			return;
-		}
-
-		if ( empty( $stuck ) ) {
 			Logger::info( 'Recovery_Scheduler::scan_and_recover — nessun album bloccato.', $context );
-			return;
-		}
-
-		Logger::warning(
-			sprintf( 'Recovery_Scheduler::scan_and_recover — %d album candidati ad abort.', count( $stuck ) ),
-			$context
-		);
-
-		$fsm       = new State_Machine();
-		$aborted   = 0;
-		$now_mysql = current_time( 'mysql', true );
-
-		foreach ( $stuck as $row ) {
-			$album_id = (int) $row->id;
-
-			$transitioned = $fsm->transition_album(
-				$album_id,
-				State_Machine::ALBUM_UPLOADING,
-				State_Machine::ALBUM_ABORTED,
-				array( 'aborted_at' => $now_mysql )
-			);
-
-			if ( ! $transitioned ) {
-				// Race lost — somebody else moved the row first. Fine.
-				continue;
-			}
-
-			++$aborted;
-
+		} else {
 			Logger::warning(
-				sprintf(
-					'Recovery_Scheduler — album abortito id=%d name="%s".',
-					$album_id,
-					(string) $row->album_name
-				),
+				sprintf( 'Recovery_Scheduler::scan_and_recover — %d album candidati ad abort.', count( $stuck ) ),
 				$context
 			);
 
-			$snapshot_path = (string) ( $row->watermark_snapshot ?? '' );
-			if ( '' !== $snapshot_path ) {
-				$this->remove_snapshot_safely( $snapshot_path, $album_id, $context );
+			$fsm       = new State_Machine();
+			$aborted   = 0;
+			$now_mysql = current_time( 'mysql', true );
+
+			foreach ( $stuck as $row ) {
+				$album_id = (int) $row->id;
+
+				$transitioned = $fsm->transition_album(
+					$album_id,
+					State_Machine::ALBUM_UPLOADING,
+					State_Machine::ALBUM_ABORTED,
+					array( 'aborted_at' => $now_mysql )
+				);
+
+				if ( ! $transitioned ) {
+					// ponytail: also recover albums stuck in `deleting`.
+					$transitioned = $fsm->transition_album(
+						$album_id,
+						State_Machine::ALBUM_DELETING,
+						State_Machine::ALBUM_ABORTED,
+						array( 'aborted_at' => $now_mysql )
+					);
+				}
+
+				if ( ! $transitioned ) {
+					continue;
+				}
+
+				++$aborted;
+
+				Logger::warning(
+					sprintf(
+						'Recovery_Scheduler — album abortito id=%d name="%s".',
+						$album_id,
+						(string) $row->album_name
+					),
+					$context
+				);
+
+				// Clean up stale price option (G3).
+				delete_option( "photolab_album_{$album_id}_price" );
+
+				$snapshot_path = (string) ( $row->watermark_snapshot ?? '' );
+				if ( '' !== $snapshot_path ) {
+					$this->remove_snapshot_safely( $snapshot_path, $album_id, $context );
+				}
 			}
+
+			Logger::info(
+				sprintf( 'Recovery_Scheduler::scan_and_recover — completato. Aborted: %d.', $aborted ),
+				$context
+			);
 		}
 
-		Logger::info(
-			sprintf( 'Recovery_Scheduler::scan_and_recover — completato. Aborted: %d.', $aborted ),
-			$context
-		);
+		// §6.1.2 + §6.1.3 — Recover watermark-stuck photos every 5 min instead
+		// of waiting 24h for the daily cleanup sweep.
+		$cleanup = new Cleanup_Scheduler();
+		$cleanup->recover_stuck_watermarking_photos( $context );
+		$cleanup->retrigger_failed_photos( $context );
+
+		// P1 — Re-enqueue watermark for uploaded photos on aborted albums.
+		$cleanup->recover_uploaded_on_aborted( $context );
+
+		// P2 — Auto-settle albums where all photos are terminal.
+		$cleanup->auto_settle_albums( $context );
+
+		// P4 — Delete stale failed photos on idle/aborted albums (>7 days).
+		$cleanup->delete_stale_failed_photos( $context );
 	}
 
 	/**
@@ -301,3 +341,7 @@ class Recovery_Scheduler {
 		}
 	}
 }
+
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

@@ -31,6 +31,7 @@ class Activator {
 	 * Verifies system requirements, installs the DB schema, creates upload
 	 * directories, and writes .htaccess protection files.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public static function activate(): void {
@@ -55,7 +56,7 @@ class Activator {
 
 			// wp_die with back link so the user gets feedback in the browser.
 			wp_die(
-				'<strong>' . esc_html__( 'Photolab non può essere attivato:', 'photolab' ) . '</strong><br>' .
+				'<strong>' . esc_html__( 'Photolab could not be activated:', 'photolab' ) . '</strong><br>' .
 				implode( '<br>', array_map( 'esc_html', $errors ) ) .
 				'<br><a href="' . esc_url( admin_url( 'plugins.php' ) ) . '">&laquo; ' . esc_html__( 'Torna ai plugin', 'photolab' ) . '</a>',
 				esc_html__( 'Photolab — Requisiti mancanti', 'photolab' ),
@@ -163,18 +164,15 @@ class Activator {
 			);
 		}
 
-		// WooCommerce active.
+		// WooCommerce active + version.
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$errors[] = 'WooCommerce deve essere installato e attivo.';
-		} else {
-			// WooCommerce version.
-			if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, PHOTOLAB_MIN_WC, '<' ) ) {
-				$errors[] = sprintf(
-					'WooCommerce %s+ richiesto. Versione attuale: %s.',
-					PHOTOLAB_MIN_WC,
-					WC_VERSION
-				);
-			}
+		} elseif ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, PHOTOLAB_MIN_WC, '<' ) ) {
+			$errors[] = sprintf(
+				'WooCommerce %s+ richiesto. Versione attuale: %s.',
+				PHOTOLAB_MIN_WC,
+				WC_VERSION
+			);
 		}
 
 		// Image editor: Imagick preferred, GD as fallback.
@@ -274,7 +272,7 @@ class Activator {
 					$message,
 					'error'
 				);
-			} else {
+			} elseif ( true ) {
 				Logger::info(
 					sprintf( 'Activator::create_directories() — directory OK: %s', $dir ),
 					array( 'source' => 'photolab-activator' )
@@ -318,7 +316,7 @@ class Activator {
 				$message,
 				'error'
 			);
-		} else {
+		} elseif ( true ) {
 			Logger::info(
 				sprintf( 'Activator::write_htaccess() — .htaccess scritto in: %s (%d bytes)', $htaccess_path, $bytes ),
 				array( 'source' => 'photolab-activator' )

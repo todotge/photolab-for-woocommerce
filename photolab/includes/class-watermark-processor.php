@@ -51,31 +51,40 @@ class Watermark_Processor {
 	 * @param string $dest_path      Absolute path where the watermarked copy
 	 *                               must be written.
 	 * @param array  $context        Logger context (typically `['source' => '...']`).
-	 * @return true|string True on success; error message on failure.
+	 * @return bool|string True on success; error message on failure.
 	 */
-	public static function apply( string $source_path, string $watermark_path, string $dest_path, array $context = array() ): true|string {
+	public static function apply( string $source_path, string $watermark_path, string $dest_path, array $context = array() ): bool|string {
 		// Imagick path.
 		if ( extension_loaded( 'imagick' ) && class_exists( 'Imagick' ) ) {
 			try {
 				$imagick = new \Imagick( $source_path );
 
+				// Resize to max 1200px wide — the watermarked image is only
+				// displayed in a ~1200px box on the frontend. The original
+				// full-resolution file is served as the downloadable product.
+				$photo_w = $imagick->getImageWidth();
+				if ( $photo_w > 1200 ) {
+					$imagick->resizeImage( 1200, 0, \Imagick::FILTER_CATROM, 1 );
+				}
+				$imagick->setImageResolution( 75, 75 );
+
 				if ( '' !== $watermark_path ) {
 					$watermark = new \Imagick( $watermark_path );
-					$position  = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+					$position  = self::get_watermark_position();
 					$photo_w   = $imagick->getImageWidth();
 
 					if ( 'fullwidth' === $position ) {
 						// Stretch to full photo width, height proportional, composite at top-left.
-						$watermark->resizeImage( $photo_w, 0, \Imagick::FILTER_LANCZOS, 1 );
+						$watermark->resizeImage( $photo_w, 0, \Imagick::FILTER_CATROM, 1 );
 						$imagick->compositeImage( $watermark, \Imagick::COMPOSITE_OVER, 0, 0 );
 					} else {
 						// Bottom-right: 30% photo width, 2% padding.
 						$wm_target = (int) ( $photo_w * 0.30 );
-						$watermark->resizeImage( $wm_target, 0, \Imagick::FILTER_LANCZOS, 1 );
+						$watermark->resizeImage( $wm_target, 0, \Imagick::FILTER_CATROM, 1 );
 						$padding = (int) ( $photo_w * 0.02 );
 						$wm_w    = $watermark->getImageWidth();
 						$wm_h    = $watermark->getImageHeight();
-						$x       = $imagick->getImageWidth()  - $wm_w - $padding;
+						$x       = $imagick->getImageWidth() - $wm_w - $padding;
 						$y       = $imagick->getImageHeight() - $wm_h - $padding;
 						$imagick->compositeImage( $watermark, \Imagick::COMPOSITE_OVER, $x, $y );
 					}
@@ -83,6 +92,17 @@ class Watermark_Processor {
 					$watermark->destroy();
 				}
 
+				// ponytail: preserve original format (JPEG→lossy, PNG/GIF→lossless).
+				$source_format = strtolower( $imagick->getImageFormat() );
+				$is_lossy      = in_array( $source_format, array( 'jpeg', 'jpg', 'webp' ), true );
+
+				$imagick->setImageFormat( $source_format );
+				if ( $is_lossy ) {
+					$imagick->setImageCompression( \Imagick::COMPRESSION_JPEG );
+					$imagick->setImageCompressionQuality( 75 );
+					$imagick->setInterlaceScheme( \Imagick::INTERLACE_NO );
+				}
+				$imagick->stripImage();
 				$imagick->writeImage( $dest_path );
 				$imagick->destroy();
 
@@ -157,15 +177,30 @@ class Watermark_Processor {
 					return 'GD: impossibile caricare immagine sorgente.';
 				}
 
+				// Resize to max 1200px wide before watermark composition (same
+				// rationale as the Imagick path above).
+				$photo_w   = imagesx( $base );
+				$photo_h   = imagesy( $base );
+				if ( $photo_w > 1200 ) {
+					$new_w = 1200;
+					$new_h = (int) ( $photo_h * ( 1200 / $photo_w ) );
+					$resized = imagecreatetruecolor( $new_w, $new_h );
+					if ( false !== $resized ) {
+						imagecopyresampled( $resized, $base, 0, 0, 0, 0, $new_w, $new_h, $photo_w, $photo_h );
+						imagedestroy( $base );
+						$base    = $resized;
+						$photo_w = $new_w;
+						$photo_h = $new_h;
+					}
+				}
+
 				if ( '' !== $watermark_path ) {
 					$wm = imagecreatefrompng( $watermark_path );
 
 					if ( false !== $wm ) {
-						$photo_w   = imagesx( $base );
-						$photo_h   = imagesy( $base );
 						$wm_orig_w = imagesx( $wm );
 						$wm_orig_h = imagesy( $wm );
-						$position  = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+						$position  = self::get_watermark_position();
 
 						if ( 'fullwidth' === $position ) {
 							// Stretch to full photo width, height proportional, composite at top-left.
@@ -278,14 +313,14 @@ class Watermark_Processor {
 	 * @param string $watermark_path Watermark PNG path, or '' to skip.
 	 * @param string $dest_path      Output path.
 	 * @param array  $context        Logger context.
-	 * @return true|string True on success, error message on failure.
+	 * @return bool|string True on success, error message on failure.
 	 */
 	private static function apply_imagemagick_cli(
 		string $source_path,
 		string $watermark_path,
 		string $dest_path,
 		array $context
-	): true|string {
+	): bool|string {
 
 		// No watermark — copy source directly (fast path).
 		if ( '' === $watermark_path || ! file_exists( $watermark_path ) ) {
@@ -296,7 +331,7 @@ class Watermark_Processor {
 			return 'CLI: impossibile copiare il file sorgente.';
 		}
 
-		$position = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+		$position = self::get_watermark_position();
 		$photo_w  = 0;
 
 		$image_info = getimagesize( $source_path );
@@ -306,7 +341,7 @@ class Watermark_Processor {
 
 		// Build the convert command as an array (proc_open style — no
 		// shell interpolation, each element is one argv entry).
-		$cmd = array( 'convert', $source_path );
+		$cmd = array( 'convert', $source_path, '-resize', '1200x>' );
 
 		if ( 'fullwidth' === $position ) {
 			// Resize watermark to full photo width, composite at top-left.
@@ -335,9 +370,9 @@ class Watermark_Processor {
 		$cmd[] = $dest_path;
 
 		$descriptors = array(
-			0 => array( 'pipe', 'r' ),  // stdin
-			1 => array( 'pipe', 'w' ),  // stdout
-			2 => array( 'pipe', 'w' ),  // stderr
+			0 => array( 'pipe', 'r' ),  // stdin.
+			1 => array( 'pipe', 'w' ),  // stdout.
+			2 => array( 'pipe', 'w' ),  // stderr.
 		);
 
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open
@@ -371,5 +406,23 @@ class Watermark_Processor {
 
 		Logger::debug( 'Watermark_Processor::apply — CLI OK.', $context );
 		return true;
+	}
+
+	/**
+	 * Read the watermark position with per-request static cache.
+	 *
+	 * Called three times per photo (Imagick, GD, CLI) but only one path
+	 * fires. Static cache eliminates repeated SQL queries.
+	 *
+	 * @since 2.1.7
+	 *
+	 * @return string Either 'fullwidth' or 'bottom_right'.
+	 */
+	private static function get_watermark_position(): string {
+		static $position = null;
+		if ( null === $position ) {
+			$position = (string) get_option( 'photolab_watermark_position', 'bottom_right' );
+		}
+		return $position;
 	}
 }

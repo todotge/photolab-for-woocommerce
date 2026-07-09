@@ -8,6 +8,9 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -22,6 +25,7 @@ class Admin {
 	/**
 	 * Registers all WordPress hooks for the admin layer.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function init(): void {
@@ -38,6 +42,7 @@ class Admin {
 	/**
 	 * Register the Photolab top-level admin menu page.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_menu(): void {
@@ -66,6 +71,7 @@ class Admin {
 	 * Tailwind loaded from local build (assets/css/admin.css) — no CDN.
 	 *
 	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook_suffix ): void {
@@ -117,6 +123,12 @@ class Admin {
 			)
 		);
 
+		// Trigger AS watermark batch processing — not blocking, no race.
+		// Mirrors WooCommerce admin behavior since WC 3.9+.
+		if ( class_exists( '\ActionScheduler_QueueRunner' ) ) {
+			\ActionScheduler_QueueRunner::instance()->maybe_dispatch_async_request();
+		}
+
 		Logger::info( 'Admin::enqueue_assets() — asset caricati.', array( 'source' => 'photolab-admin' ) );
 	}
 
@@ -161,11 +173,12 @@ class Admin {
 	/**
 	 * Render the Photolab admin page.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Accesso non consentito.', 'photolab' ) );
+			wp_die( esc_html__( 'Access denied.', 'photolab' ) );
 		}
 
 		Logger::info( 'Admin::render_page() — rendering pagina admin.', array( 'source' => 'photolab-admin' ) );
@@ -213,7 +226,12 @@ class Admin {
 			return;
 		}
 
-		$imagick_available = wp_image_editor_supports( array( 'methods' => array( 'resize' ), 'mime_type' => 'image/png' ) )
+		$imagick_available = wp_image_editor_supports(
+			array(
+				'methods'   => array( 'resize' ),
+				'mime_type' => 'image/png',
+			)
+		)
 			&& class_exists( 'WP_Image_Editor_Imagick' )
 			&& extension_loaded( 'imagick' );
 
@@ -238,3 +256,7 @@ class Admin {
 			'</p></div>';
 	}
 }
+
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

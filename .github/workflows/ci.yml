@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }} — lint + test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1', '8.2', '8.3']
+    defaults:
+      run:
+        working-directory: photolab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+      - run: composer install
+      - run: composer run phpcs
+      - run: composer run test
+
+  css:
+    name: Tailwind build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: photolab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: photolab/package-lock.json
+      - run: npm ci
+      - run: npm run build:css
+      - name: Verify CSS output
+        run: test -s assets/css/admin.css || { echo 'admin.css is empty or missing'; exit 1; }

@@ -35,6 +35,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * Register routes.
 	 *
+	 * @since 1.0.0
 	 * @return void
 	 */
 	public function register_routes(): void {
@@ -188,6 +189,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * Check that the current user is an admin.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Incoming request.
 	 * @return true|\WP_Error
 	 */
@@ -207,6 +209,7 @@ class Command_Controller extends \WP_REST_Controller {
 	// Args schemas
 	// -------------------------------------------------------------------------
 
+	/** @return array<string, array> */
 	private function get_create_args(): array {
 		return array(
 			'label'        => array(
@@ -235,6 +238,7 @@ class Command_Controller extends \WP_REST_Controller {
 		);
 	}
 
+	/** @return array<string, array> */
 	private function get_id_args(): array {
 		return array(
 			'id' => array(
@@ -244,6 +248,7 @@ class Command_Controller extends \WP_REST_Controller {
 		);
 	}
 
+	/** @return array<string, array> */
 	private function get_satellite_id_args(): array {
 		return array(
 			'satellite_id' => array(
@@ -254,6 +259,7 @@ class Command_Controller extends \WP_REST_Controller {
 		);
 	}
 
+	/** @return array<string, array> */
 	private function get_command_args(): array {
 		return array(
 			'satellite_id' => array(
@@ -268,6 +274,7 @@ class Command_Controller extends \WP_REST_Controller {
 		);
 	}
 
+	/** @return array<string, array> */
 	private function get_upload_start_args(): array {
 		return array(
 			'satellite_id'   => array(
@@ -293,6 +300,7 @@ class Command_Controller extends \WP_REST_Controller {
 		);
 	}
 
+	/** @return array<string, array> */
 	private function get_upload_complete_args(): array {
 		return array(
 			'satellite_id' => array(
@@ -314,6 +322,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * Resolve satellite_id to a satellite row, returning WP_Error if not found.
 	 *
+	 * @since 1.0.0
 	 * @param string $satellite_id Satellite id from the request.
 	 * @return array|\WP_Error
 	 */
@@ -333,6 +342,7 @@ class Command_Controller extends \WP_REST_Controller {
 	// Callbacks — Satellite CRUD (Fase 1)
 	// -------------------------------------------------------------------------
 
+	/** @since 1.0.0 */
 	public function get_items( $request ): \WP_REST_Response {
 		$satellites = array_map(
 			static function ( array $satellite ): array {
@@ -345,6 +355,7 @@ class Command_Controller extends \WP_REST_Controller {
 		return new \WP_REST_Response( $satellites, 200 );
 	}
 
+	/** @since 1.0.0 */
 	public function create_item( $request ): \WP_REST_Response {
 		$satellite = Satellite_Repository::add(
 			(string) $request->get_param( 'label' ),
@@ -358,6 +369,7 @@ class Command_Controller extends \WP_REST_Controller {
 		return new \WP_REST_Response( $satellite, 201 );
 	}
 
+	/** @since 1.0.0 */
 	public function delete_item( $request ): \WP_REST_Response|\WP_Error {
 		$id      = (string) $request->get_param( 'id' );
 		$deleted = Satellite_Repository::delete( $id );
@@ -373,6 +385,7 @@ class Command_Controller extends \WP_REST_Controller {
 		return new \WP_REST_Response( array( 'success' => true ), 200 );
 	}
 
+	/** @since 1.0.0 */
 	public function ping_item( $request ): \WP_REST_Response|\WP_Error {
 		$id        = (string) $request->get_param( 'id' );
 		$satellite = Satellite_Repository::get_by_id( $id );
@@ -401,6 +414,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * GET /command/albums?satellite_id=X — proxy GET /albums on the satellite.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -411,17 +425,19 @@ class Command_Controller extends \WP_REST_Controller {
 			return $satellite;
 		}
 
-		$result = Satellite_Client::request( $satellite, 'GET', '/albums' );
+		$result = Satellite_Client::request( $satellite, 'GET', '/albums?per_page=100' );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 
-		return new \WP_REST_Response( $result, 200 );
+		// ponytail: satellite wraps {albums,total,total_pages}, JS wants flat array.
+		return new \WP_REST_Response( $result['albums'] ?? array(), 200 );
 	}
 
 	/**
 	 * POST /command/album/{id}/delete — proxy DELETE /albums/{id} on the satellite.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -445,6 +461,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * POST /command/album/{id}/reset — proxy POST /albums/{id}/reset on the satellite.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -468,6 +485,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * POST /command/upload/start — proxy /upload/start on satellite.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -499,6 +517,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * POST /command/upload/chunk — proxy /upload/chunk on satellite.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -550,6 +569,7 @@ class Command_Controller extends \WP_REST_Controller {
 	/**
 	 * POST /command/upload/complete — proxy /upload/complete on satellite.
 	 *
+	 * @since 1.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */

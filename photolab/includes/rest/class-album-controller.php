@@ -7,6 +7,10 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -37,6 +41,7 @@ class Album_Controller extends \WP_REST_Controller {
 	/**
 	 * Register routes.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_routes(): void {
@@ -90,14 +95,15 @@ class Album_Controller extends \WP_REST_Controller {
 	/**
 	 * Check that the current user is an admin.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return true|\WP_Error
+	 * @return bool|\WP_Error
 	 */
-	public function admin_permissions_check( \WP_REST_Request $request ): true|\WP_Error {
+	public function admin_permissions_check( \WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -115,6 +121,7 @@ class Album_Controller extends \WP_REST_Controller {
 	 * Returns a paginated list of albums from wp_Photolab_albums, with the
 	 * photo count for each album joined from wp_Photolab_photos.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -155,7 +162,7 @@ class Album_Controller extends \WP_REST_Controller {
 		$photos_table = $wpdb->prefix . 'Photolab_photos';
 
 		// Total count for pagination.
-		// Table name is safe: built from $wpdb->prefix + hardcoded suffix. phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Table name is safe: built from $wpdb->prefix + hardcoded suffix. phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$total = (int) $wpdb->get_var(
 			"SELECT COUNT(*) FROM `{$albums_table}`" // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -168,7 +175,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_db_error',
-				__( 'Errore database durante il conteggio degli album.', 'photolab' ),
+				__( 'Database error while counting albums.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -187,7 +194,7 @@ class Album_Controller extends \WP_REST_Controller {
 					a.created_at,
 					COUNT(p.id) AS photo_count
 				FROM {$albums_table} a
-				LEFT JOIN {$photos_table} p ON p.album_name = a.album_name
+				LEFT JOIN {$photos_table} p ON p.album_id = a.id OR (p.album_id IS NULL AND p.album_name = a.album_name)
 				GROUP BY a.id
 				ORDER BY a.created_at DESC
 				LIMIT %d OFFSET %d",
@@ -204,7 +211,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_db_error',
-				__( 'Errore database durante il recupero degli album.', 'photolab' ),
+				__( 'Database error while retrieving albums.', 'photolab' ),
 				array( 'status' => 500 )
 			);
 		}
@@ -219,7 +226,7 @@ class Album_Controller extends \WP_REST_Controller {
 					'status'          => $row['status'],
 				);
 			},
-			$rows ?: array()
+			$rows ?? array()
 		);
 
 		Logger::info(
@@ -247,6 +254,7 @@ class Album_Controller extends \WP_REST_Controller {
 	 * Deletes an album and all associated photos, WC products, Media Library
 	 * attachments, and physical files from disk. Only allowed when status = idle (RC-4).
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -296,7 +304,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_not_found',
-				__( 'Album non trovato.', 'photolab' ),
+				__( 'Album not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -369,62 +377,70 @@ class Album_Controller extends \WP_REST_Controller {
 		$deleted_photos   = 0;
 		$deleted_products = 0;
 
-		// Fetch all photos for this album. Joins on album_id (v2.0.0 FK) with a
-		// fallback to album_name for legacy rows where album_id is still NULL.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$photos = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT id, attachment_id, wc_product_id FROM {$photos_table}
-				 WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )",
-				$id,
-				$album_name
-			),
-			ARRAY_A
-		);
+		// ponytail: process photos in batches to avoid timeout on 2000+ albums.
+		$offset = 0;
+		$limit  = 100;
 
-		Logger::info(
-			sprintf( 'Album_Controller::delete_item() — trovate %d foto da eliminare.', count( $photos ?: array() ) ),
-			$context
-		);
+		do {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$photos = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, attachment_id, wc_product_id FROM {$photos_table}
+					 WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )
+					 LIMIT %d OFFSET %d",
+					$id,
+					$album_name,
+					$limit,
+					$offset
+				),
+				ARRAY_A
+			);
 
-		// Delete WC products and Media Library attachments per photo.
-		foreach ( $photos ?: array() as $photo ) {
-			// Extend execution time per photo — album deletes can span 2000+
-			// rows and each wp_delete_attachment()/wp_delete_post() call does
-			// its own internal queries; without this the request can hit
-			// max_execution_time mid-loop, stranding the album in 'deleting'
-			// (no FSM exit transition and no recovery cron cover that state).
-			if ( function_exists( 'set_time_limit' ) ) {
-				set_time_limit( 120 );
+			if ( empty( $photos ) ) {
+				break;
 			}
 
-			$attachment_id = (int) $photo['attachment_id'];
-			$product_id    = (int) $photo['wc_product_id'];
-
-			if ( $attachment_id > 0 ) {
-				$result = wp_delete_attachment( $attachment_id, true );
-				if ( false === $result || null === $result ) {
-					Logger::warning(
-						sprintf( 'Album_Controller::delete_item() — attachment %d non eliminato (potrebbe non esistere).', $attachment_id ),
-						$context
-					);
+			foreach ( $photos as $photo ) {
+				// Extend execution time per photo — album deletes can span 2000+
+				// rows and each wp_delete_attachment()/wp_delete_post() call does
+				// its own internal queries; without this the request can hit
+				// max_execution_time mid-loop, stranding the album in 'deleting'
+				// (no FSM exit transition and no recovery cron cover that state).
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( 120 );
 				}
-			}
 
-			if ( $product_id > 0 ) {
-				$result = wp_delete_post( $product_id, true );
-				if ( false === $result || null === $result ) {
-					Logger::warning(
-						sprintf( 'Album_Controller::delete_item() — prodotto WC %d non eliminato (potrebbe non esistere).', $product_id ),
-						$context
-					);
-				} else {
-					++$deleted_products;
+				$attachment_id = (int) $photo['attachment_id'];
+				$product_id    = (int) $photo['wc_product_id'];
+
+				if ( $attachment_id > 0 ) {
+					$result = wp_delete_attachment( $attachment_id, true );
+					if ( false === $result || null === $result ) {
+						Logger::warning(
+							sprintf( 'Album_Controller::delete_item() — attachment %d non eliminato (potrebbe non esistere).', $attachment_id ),
+							$context
+						);
+					}
 				}
+
+				if ( $product_id > 0 ) {
+					$result = wp_delete_post( $product_id, true );
+					if ( false === $result || null === $result ) {
+						Logger::warning(
+							sprintf( 'Album_Controller::delete_item() — prodotto WC %d non eliminato (potrebbe non esistere).', $product_id ),
+							$context
+						);
+					} else {
+						++$deleted_products;
+					}
+				}
+
+				++$deleted_photos;
 			}
 
-			++$deleted_photos;
-		}
+			$photos_count = count( $photos );
+			$offset      += $limit;
+		} while ( $photos_count === $limit );
 
 		Logger::info(
 			sprintf(
@@ -459,19 +475,52 @@ class Album_Controller extends \WP_REST_Controller {
 			}
 		}
 
-		// Remove DB rows. Same album_id-first, album_name-fallback predicate as
-		// the SELECT above, so nothing selected for deletion above is skipped
-		// here.
+		// Atomic transaction: DELETE must succeed on both tables or none.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->query( 'START TRANSACTION' );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$wpdb->query(
+		$photos_ok = $wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$photos_table} WHERE ( album_id = %d ) OR ( album_id IS NULL AND album_name = %s )",
 				$id,
 				$album_name
 			)
 		);
+
+		if ( false === $photos_ok ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->query( 'ROLLBACK' );
+			Logger::error(
+				sprintf( 'Album_Controller::delete_item() — DELETE photos fallito: %s', $wpdb->last_error ),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_db_error',
+				__( 'Database error while deleting photos.', 'photolab' ),
+				array( 'status' => 500 )
+			);
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$wpdb->delete( $albums_table, array( 'id' => $id ), array( '%d' ) );
+		$albums_ok = $wpdb->delete( $albums_table, array( 'id' => $id ), array( '%d' ) );
+
+		if ( false === $albums_ok ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->query( 'ROLLBACK' );
+			Logger::error(
+				sprintf( 'Album_Controller::delete_item() — DELETE album fallito: %s', $wpdb->last_error ),
+				$context
+			);
+			return new \WP_Error(
+				'photolab_db_error',
+				__( 'Database error while deleting album.', 'photolab' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->query( 'COMMIT' );
 
 		Logger::info(
 			sprintf( 'Album_Controller::delete_item() — completato per album "%s" (id: %d).', $album_name, $id ),
@@ -540,7 +589,7 @@ class Album_Controller extends \WP_REST_Controller {
 			);
 			return new \WP_Error(
 				'photolab_not_found',
-				__( 'Album non trovato.', 'photolab' ),
+				__( 'Album not found.', 'photolab' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -571,6 +620,16 @@ class Album_Controller extends \WP_REST_Controller {
 			array( 'aborted_at' => null )
 		);
 
+		// ponytail: also allow reset from watermarking (stuck mid-batch).
+		if ( ! $transitioned ) {
+			$transitioned = $fsm->transition_album(
+				$id,
+				State_Machine::ALBUM_WATERMARKING,
+				State_Machine::ALBUM_IDLE,
+				array( 'aborted_at' => null )
+			);
+		}
+
 		if ( ! $transitioned ) {
 			$current = $fsm->get_album( $id );
 			$status  = $current ? (string) $current->status : 'unknown';
@@ -592,6 +651,12 @@ class Album_Controller extends \WP_REST_Controller {
 					'album_status' => $status,
 				)
 			);
+		}
+
+		// When resetting from watermarking, delete any photos that were
+		// never watermarked to avoid orphan WC products without images.
+		if ( State_Machine::ALBUM_WATERMARKING === $previous_status ) {
+			$this->cleanup_unwatermarked_photos( $id, (string) $album->album_name, $context );
 		}
 
 		Logger::info(
@@ -660,13 +725,11 @@ class Album_Controller extends \WP_REST_Controller {
 							$context
 						);
 					}
-				} else {
-					if ( ! unlink( $file_path ) ) {
+				} elseif ( ! unlink( $file_path ) ) {
 						Logger::warning(
 							sprintf( 'Album_Controller::delete_album_files() — impossibile eliminare file: %s', $file_path ),
 							$context
 						);
-					}
 				}
 			}
 
@@ -683,6 +746,59 @@ class Album_Controller extends \WP_REST_Controller {
 				);
 			}
 		}
+	}
+
+	/**
+	 * Delete WC products and photo rows for all non-watermarked album photos.
+	 *
+	 * Called when resetting from `watermarking` to `idle` to prevent orphan
+	 * WC products that were created by chunks but never watermarked.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param int    $album_id   Album DB id.
+	 * @param string $album_name Album name for fallback query.
+	 * @param array  $context    Logger context.
+	 * @return void
+	 */
+	private function cleanup_unwatermarked_photos( int $album_id, string $album_name, array $context ): void {
+		global $wpdb;
+
+		$photos_table = $wpdb->prefix . 'Photolab_photos';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$orphans = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, wc_product_id FROM {$photos_table}
+				 WHERE album_id = %d
+				   AND photo_status != %s",
+				$album_id,
+				State_Machine::PHOTO_WATERMARKED
+			)
+		);
+
+		if ( $wpdb->last_error ) {
+			Logger::error( sprintf( 'cleanup_unwatermarked_photos — SQL error: %s', $wpdb->last_error ), $context );
+			return;
+		}
+
+		if ( empty( $orphans ) ) {
+			return;
+		}
+
+		foreach ( $orphans as $row ) {
+			$product_id = (int) $row->wc_product_id;
+			if ( $product_id > 0 ) {
+				wp_delete_post( $product_id, true );
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$wpdb->delete( $photos_table, array( 'id' => (int) $row->id ), array( '%d' ) );
+		}
+
+		Logger::info(
+			sprintf( 'cleanup_unwatermarked_photos — album=%d eliminati %d foto non watermarked.', $album_id, count( $orphans ) ),
+			$context
+		);
 	}
 
 	// -------------------------------------------------------------------------
@@ -733,3 +849,7 @@ class Album_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

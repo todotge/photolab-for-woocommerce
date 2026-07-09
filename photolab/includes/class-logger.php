@@ -272,7 +272,7 @@ class Logger {
 	 * @return int Number of log files deleted.
 	 */
 	public static function cleanup_old_logs(): int {
-		/** @var int $days */
+		/* @var int $days */
 		$days = (int) apply_filters( 'photolab_log_retention_days', self::DEFAULT_RETENTION_DAYS );
 
 		if ( $days < self::MIN_RETENTION_DAYS ) {
@@ -310,7 +310,8 @@ class Logger {
 			}
 
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			if ( @unlink( $path ) ) {
+			if ( // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			unlink( $path ) ) {
 				++$deleted;
 			} else {
 				self::log(
@@ -375,7 +376,7 @@ class Logger {
 	 * @return array<string, mixed>
 	 */
 	private static function sanitize_context( array $context ): array {
-		/** @var string[] $hints */
+		/* @var string[] $hints */
 		$hints = (array) apply_filters( 'photolab_log_sensitive_keys', self::SENSITIVE_KEY_HINTS );
 
 		foreach ( $context as $key => $value ) {

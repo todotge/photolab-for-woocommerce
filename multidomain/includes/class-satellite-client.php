@@ -130,6 +130,7 @@ class Satellite_Client {
 	/**
 	 * Lightweight connectivity + credentials check — GET /settings on the satellite.
 	 *
+	 * @since 1.0.0
 	 * @param array<string, string> $satellite Satellite row.
 	 * @return array|\WP_Error Decoded JSON body on success, WP_Error otherwise.
 	 */
@@ -152,6 +153,7 @@ class Satellite_Client {
 	/**
 	 * Make an authenticated JSON request to a satellite.
 	 *
+	 * @since 1.0.0
 	 * @param array<string, string> $satellite Satellite row.
 	 * @param string                $method    HTTP method (GET, POST, DELETE).
 	 * @param string                $path      REST path under the Photolab namespace.
@@ -163,9 +165,13 @@ class Satellite_Client {
 			'timeout' => self::TIMEOUT_DEFAULT,
 			'headers' => array(
 				'Authorization' => self::auth_header( $satellite ),
-				'Content-Type'  => 'application/json',
 			),
 		);
+
+		// ponytail: GET senza body non ha Content-Type, alcuni proxy lo rifiutano.
+		if ( 'GET' !== strtoupper( $method ) ) {
+			$args['headers']['Content-Type'] = 'application/json';
+		}
 
 		if ( ! empty( $body ) && 'GET' !== strtoupper( $method ) ) {
 			$args['body'] = wp_json_encode( $body );
@@ -188,6 +194,7 @@ class Satellite_Client {
 	 * a literal string instead of sending the file bytes — producing
 	 * "Nessun file ricevuto nel chunk" on the satellite.
 	 *
+	 * @since 1.0.0
 	 * @param array<string, string> $satellite  Satellite row.
 	 * @param int                   $job_id     Album id from /upload/start.
 	 * @param int                   $term_id    Term id from /upload/start.

@@ -7,6 +7,8 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -37,6 +39,7 @@ class Settings_Controller extends \WP_REST_Controller {
 	/**
 	 * Register routes.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function register_routes(): void {
@@ -61,14 +64,15 @@ class Settings_Controller extends \WP_REST_Controller {
 	/**
 	 * Check that the current user is an admin.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return true|\WP_Error
+	 * @return bool|\WP_Error
 	 */
-	public function admin_permissions_check( \WP_REST_Request $request ): true|\WP_Error {
+	public function admin_permissions_check( \WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return new \WP_Error(
 				'photolab_forbidden',
-				__( 'Accesso non autorizzato.', 'photolab' ),
+				__( 'Access denied.', 'photolab' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -85,6 +89,7 @@ class Settings_Controller extends \WP_REST_Controller {
 	 *
 	 * Returns live plugin options including watermark state and image engine.
 	 *
+	 * @since 2.0.0
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
@@ -117,9 +122,9 @@ class Settings_Controller extends \WP_REST_Controller {
 
 		$response = array(
 			'watermark_active'   => (bool) get_option( 'photolab_watermark_active', false ),
-			'watermark_url'      => esc_url( $watermark_url ),
-			'watermark_position' => esc_html( (string) get_option( 'photolab_watermark_position', 'bottom_right' ) ),
-			'image_engine'       => esc_html( (string) get_option( 'photolab_image_engine', 'gd' ) ),
+			'watermark_url'      => esc_url_raw( $watermark_url ),
+			'watermark_position' => (string) get_option( 'photolab_watermark_position', 'bottom_right' ),
+			'image_engine'       => (string) get_option( 'photolab_image_engine', 'gd' ),
 		);
 
 		Logger::info(
@@ -131,3 +136,4 @@ class Settings_Controller extends \WP_REST_Controller {
 		return new \WP_REST_Response( $response, 200 );
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

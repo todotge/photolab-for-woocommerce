@@ -3,7 +3,7 @@
  * Plugin Name:       Photolab
  * Plugin URI:        https://todot.it
  * Description:       Gestione e vendita massiva di album fotografici su WooCommerce.
- * Version:           2.1.7
+ * Version:           2.2.4
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Photolab Team
@@ -23,8 +23,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'PHOTOLAB_VERSION', '2.1.7' );
-define( 'PHOTOLAB_DB_VERSION', '1.3.0' );
+define( 'PHOTOLAB_VERSION', '2.2.4' );
+define( 'PHOTOLAB_DB_VERSION', '1.4.0' );
 define( 'PHOTOLAB_PLUGIN_FILE', __FILE__ );
 define( 'PHOTOLAB_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PHOTOLAB_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -68,6 +68,12 @@ add_filter(
 		return 7 * DAY_IN_SECONDS;
 	}
 );
+add_filter(
+	'action_scheduler_timeout_period',
+	static function () {
+		return 120; // seconds — release stuck claims in 2 min instead of 5.
+	}
+);
 // Note: Cleanup_Scheduler::schedule() is NOT called here — Action Scheduler's data
 // store is not yet initialised during activation. Scheduling happens in plugins_loaded.
 
@@ -77,6 +83,7 @@ add_filter(
  * Checks WooCommerce is active before initialising any Photolab functionality.
  * Shows an admin notice and bails early if WC is missing.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_plugins_loaded(): void {
@@ -84,7 +91,7 @@ function photolab_plugins_loaded(): void {
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		Admin_Notices::add(
 			'wc-missing',
-			__( 'Photolab richiede WooCommerce attivo. Il plugin è disabilitato.', 'photolab' ),
+			__( 'Photolab requires WooCommerce to be active. The plugin is disabled.', 'photolab' ),
 			'error'
 		);
 		add_action( 'admin_notices', __NAMESPACE__ . '\\photolab_notice_wc_missing' );
@@ -98,7 +105,7 @@ function photolab_plugins_loaded(): void {
 	if ( get_transient( 'photolab_gd_only_warning' ) ) {
 		Admin_Notices::add(
 			'gd-only',
-			__( 'Photolab: Imagick non disponibile. GD in uso. Performance ridotte su volumi elevati di watermark.', 'photolab' ),
+			__( 'Photolab: Imagick not available. GD in use. Reduced performance on large watermark volumes.', 'photolab' ),
 			'warning'
 		);
 		delete_transient( 'photolab_gd_only_warning' );
@@ -154,6 +161,7 @@ add_action( 'plugins_loaded', __NAMESPACE__ . '\\photolab_plugins_loaded' );
 /**
  * Register all REST API routes under namespace photolab/v1.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_register_rest_routes(): void {
@@ -175,6 +183,7 @@ function photolab_register_rest_routes(): void {
  * Checks key runtime conditions: directory protection, image engine, WC HPOS
  * compatibility, and autoloaded options. Results are written to the WC log.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_log_security_audit(): void {
@@ -182,8 +191,8 @@ function photolab_log_security_audit(): void {
 	$issues  = 0;
 
 	// 1. Protected directories have .htaccess.
-	$upload   = wp_upload_dir();
-	$base     = trailingslashit( $upload['basedir'] ) . 'Photolab';
+	$upload    = wp_upload_dir();
+	$base      = trailingslashit( $upload['basedir'] ) . 'Photolab';
 	$protected = array( "$base/photos", "$base/watermarked" );
 
 	foreach ( $protected as $dir ) {
@@ -233,10 +242,11 @@ function photolab_log_security_audit(): void {
 /**
  * Admin notice shown when WooCommerce is not active.
  *
+ * @since 2.0.0
  * @return void
  */
 function photolab_notice_wc_missing(): void {
 	echo '<div class="notice notice-error"><p>' .
-		esc_html__( 'Photolab richiede WooCommerce attivo. Il plugin è disabilitato.', 'photolab' ) .
+		esc_html__( 'Photolab requires WooCommerce to be active. The plugin is disabled.', 'photolab' ) .
 		'</p></div>';
 }

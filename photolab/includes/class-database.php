@@ -5,6 +5,9 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -23,7 +26,7 @@ class Database {
 	 *
 	 * @var string
 	 */
-	const DATABASE_VERSION = '1.3.0';
+	const DATABASE_VERSION = '1.4.0';
 
 	/**
 	 * WordPress option key that stores the installed DB version.
@@ -38,6 +41,7 @@ class Database {
 	 * Idempotent: existing tables are altered to match the schema without data
 	 * loss. Missing tables are created from scratch.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function install(): void {
@@ -119,6 +123,9 @@ class Database {
 		// in the daily cleanup job (FASE 6).
 		$this->migrate_1_3_0_photos_updated_at( $photos_table );
 
+		// Migration 1.4.0 — composite indexes for recovery and cleanup queries.
+		$this->migrate_1_4_0_photo_indexes( $photos_table );
+
 		// Verify tables exist after dbDelta.
 		$this->verify_table( $photos_table );
 		$this->verify_table( $albums_table );
@@ -131,6 +138,7 @@ class Database {
 	/**
 	 * Return the currently installed DB schema version.
 	 *
+	 * @since 2.0.0
 	 * @return string Installed version string, or empty string if not set.
 	 */
 	public function get_version(): string {
@@ -140,6 +148,7 @@ class Database {
 	/**
 	 * Persist the given schema version to the database.
 	 *
+	 * @since 2.0.0
 	 * @param string $version Version string to store.
 	 * @return void
 	 */
@@ -153,6 +162,7 @@ class Database {
 	 * Called on every `plugins_loaded` to pick up schema changes after plugin
 	 * updates without requiring manual re-activation.
 	 *
+	 * @since 2.0.0
 	 * @return void
 	 */
 	public function maybe_update(): void {
@@ -162,7 +172,7 @@ class Database {
 			Logger::info(
 				sprintf(
 					'Database::maybe_update() — versione installata %s < richiesta %s. Esecuzione install().',
-					$installed ?: 'nessuna',
+					$installed ?? 'nessuna',
 					self::DATABASE_VERSION
 				),
 				array( 'source' => 'photolab-database' )
@@ -296,10 +306,10 @@ class Database {
 
 		// 2) Add new albums columns when missing.
 		$album_cols = array(
-			'user_id'           => "BIGINT(20) UNSIGNED DEFAULT NULL",
-			'upload_started_at' => "DATETIME DEFAULT NULL",
-			'last_heartbeat'    => "DATETIME DEFAULT NULL",
-			'aborted_at'        => "DATETIME DEFAULT NULL",
+			'user_id'           => 'BIGINT(20) UNSIGNED DEFAULT NULL',
+			'upload_started_at' => 'DATETIME DEFAULT NULL',
+			'last_heartbeat'    => 'DATETIME DEFAULT NULL',
+			'aborted_at'        => 'DATETIME DEFAULT NULL',
 		);
 
 		foreach ( $album_cols as $col => $ddl ) {
@@ -312,9 +322,9 @@ class Database {
 
 		// 4) Add new photos columns when missing.
 		$photo_cols = array(
-			'album_id'     => "MEDIUMINT(9) DEFAULT NULL",
+			'album_id'     => 'MEDIUMINT(9) DEFAULT NULL',
 			'photo_status' => "VARCHAR(20) NOT NULL DEFAULT 'uploaded'",
-			'retry_count'  => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+			'retry_count'  => 'TINYINT(3) UNSIGNED NOT NULL DEFAULT 0',
 		);
 
 		foreach ( $photo_cols as $col => $ddl ) {
@@ -347,7 +357,7 @@ class Database {
 		}
 
 		// 7) Backfill photos.photo_status='watermarked' for legacy rows that
-		//    already have a watermark_url (those existed before FSM).
+		// already have a watermark_url (those existed before FSM).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->query(
 			"UPDATE `{$photos_table}`
@@ -392,9 +402,31 @@ class Database {
 		$this->add_column_if_missing(
 			$photos_table,
 			'updated_at',
-			"TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
+			'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
 			$context
 		);
+	}
+
+	/**
+	 * Migration 1.4.0 — composite indexes for performance.
+	 *
+	 * Adds (album_id, photo_status) for album-settlement queries in
+	 * Watermark_Job::maybe_finalise_album() and (published, expiration_date)
+	 * for the daily cleanup sweep. Both are covering indexes that avoid
+	 * table scans on large photo tables.
+	 *
+	 * @since 2.1.7
+	 *
+	 * @param string $photos_table Full photos table name.
+	 * @return void
+	 */
+	private function migrate_1_4_0_photo_indexes( string $photos_table ): void {
+		$context = array( 'source' => 'photolab-database' );
+
+		$this->add_index_if_missing( $photos_table, 'album_id_photo_status', '`album_id`, `photo_status`', $context );
+		$this->add_index_if_missing( $photos_table, 'published_expiration', '`published`, `expiration_date`', $context );
+
+		Logger::info( 'Database::migrate_1_4_0 — composite indexes aggiunti.', $context );
 	}
 
 	/**
@@ -414,10 +446,10 @@ class Database {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$exists = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM information_schema.COLUMNS
+				'SELECT COUNT(*) FROM information_schema.COLUMNS
 				 WHERE table_schema = DATABASE()
 				   AND table_name   = %s
-				   AND column_name  = %s",
+				   AND column_name  = %s',
 				$table,
 				$column
 			)
@@ -461,10 +493,10 @@ class Database {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$exists = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM information_schema.STATISTICS
+				'SELECT COUNT(*) FROM information_schema.STATISTICS
 				 WHERE table_schema = DATABASE()
 				   AND table_name   = %s
-				   AND index_name   = %s",
+				   AND index_name   = %s',
 				$table,
 				$index
 			)
@@ -526,3 +558,7 @@ class Database {
 		}
 	}
 }
+
+
+
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

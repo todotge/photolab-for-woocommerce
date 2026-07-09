@@ -40,6 +40,7 @@ register_activation_hook( __FILE__, array( 'PhotolabMultidomain\Activator', 'act
 /**
  * Bootstrap the plugin after all plugins are loaded.
  *
+ * @since 1.0.0
  * @return void
  */
 function photolab_multidomain_plugins_loaded(): void {
@@ -53,6 +54,7 @@ add_action( 'plugins_loaded', __NAMESPACE__ . '\\photolab_multidomain_plugins_lo
 /**
  * Register REST routes.
  *
+ * @since 1.0.0
  * @return void
  */
 function photolab_multidomain_register_rest_routes(): void {
