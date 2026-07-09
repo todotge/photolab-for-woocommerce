@@ -164,18 +164,15 @@ class Activator {
 			);
 		}
 
-		// WooCommerce active.
+		// WooCommerce active + version.
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$errors[] = 'WooCommerce deve essere installato e attivo.';
-		} elseif ( true ) {
-			// WooCommerce version.
-			if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, PHOTOLAB_MIN_WC, '<' ) ) {
-				$errors[] = sprintf(
-					'WooCommerce %s+ richiesto. Versione attuale: %s.',
-					PHOTOLAB_MIN_WC,
-					WC_VERSION
-				);
-			}
+		} elseif ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, PHOTOLAB_MIN_WC, '<' ) ) {
+			$errors[] = sprintf(
+				'WooCommerce %s+ richiesto. Versione attuale: %s.',
+				PHOTOLAB_MIN_WC,
+				WC_VERSION
+			);
 		}
 
 		// Image editor: Imagick preferred, GD as fallback.
