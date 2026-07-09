@@ -231,10 +231,10 @@ class Watermark_Processor {
 					}
 				}
 
-				// Dynamic output quality — larger photos get a slightly lower
+				// Dynamic output quality — larger photos get a slightly lower..
 				// JPEG/WebP quality to keep the watermarked file (and the disk/
 				// bandwidth it costs to serve) proportional to megapixel count.
-				// Doesn't reduce peak decode memory (that's the guard above),
+				// Doesn't reduce peak decode memory (that's the guard above).
 				// only output size.
 				$pixel_count = (int) $image_info[0] * (int) $image_info[1];
 				$quality     = match ( true ) {

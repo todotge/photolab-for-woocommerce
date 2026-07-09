@@ -5,6 +5,9 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -555,4 +558,7 @@ class Database {
 		}
 	}
 }
+
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

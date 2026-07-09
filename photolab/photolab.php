@@ -71,7 +71,7 @@ add_filter(
 add_filter(
 	'action_scheduler_timeout_period',
 	static function () {
-		return 120; // seconds — release stuck claims in 2 min instead of 5
+		return 120; // seconds — release stuck claims in 2 min instead of 5.
 	}
 );
 // Note: Cleanup_Scheduler::schedule() is NOT called here — Action Scheduler's data

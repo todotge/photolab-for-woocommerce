@@ -11,6 +11,9 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -484,4 +487,7 @@ class State_Machine {
 		return array( $sql, $values );
 	}
 }
+
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

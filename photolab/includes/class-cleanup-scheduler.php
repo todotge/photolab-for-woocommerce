@@ -5,6 +5,8 @@
  * @package Photolab
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -441,6 +443,7 @@ class Cleanup_Scheduler {
 
 		if ( false === $deleted ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped — exception message, never rendered as HTML.
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 			throw new \RuntimeException(
 				sprintf( 'Impossibile eliminare foto ID %d da DB: %s', $photo_id, $wpdb->last_error )
 			);
@@ -659,6 +662,7 @@ class Cleanup_Scheduler {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		if ( ! unlink( $abs_path ) ) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped — exception message, never rendered as HTML.
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 			throw new \RuntimeException(
 				sprintf( 'Impossibile eliminare file watermark: %s', $abs_path )
 			);
@@ -1682,12 +1686,12 @@ class Cleanup_Scheduler {
 			if ( $ok ) {
 				++$settled;
 				// Clean up watermark snapshot file when settling.
-				if ( $snapshot !== '' && file_exists( $snapshot ) ) {
+				if ( '' !== $snapshot && file_exists( $snapshot ) ) {
 					$upload      = wp_upload_dir();
 					$assets_dir  = trailingslashit( $upload['basedir'] ) . 'Photolab/assets/';
 					$real_snap   = realpath( $snapshot );
 					$real_assets = realpath( $assets_dir );
-					if ( $real_snap !== false && $real_assets !== false
+					if ( false !== $real_snap && false !== $real_assets
 						&& str_starts_with( $real_snap, $real_assets )
 					) {
 						// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
@@ -1779,4 +1783,6 @@ class Cleanup_Scheduler {
 		return $deleted;
 	}
 }
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

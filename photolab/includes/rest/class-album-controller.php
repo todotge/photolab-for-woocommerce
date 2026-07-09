@@ -1,5 +1,4 @@
 <?php
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 /**
  * REST controller for album endpoints.
  *
@@ -7,6 +6,8 @@
  *
  * @package Photolab
  */
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 namespace Photolab;
 
@@ -159,7 +160,7 @@ class Album_Controller extends \WP_REST_Controller {
 		$photos_table = $wpdb->prefix . 'Photolab_photos';
 
 		// Total count for pagination.
-		// Table name is safe: built from $wpdb->prefix + hardcoded suffix. phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Table name is safe: built from $wpdb->prefix + hardcoded suffix. phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$total = (int) $wpdb->get_var(
 			"SELECT COUNT(*) FROM `{$albums_table}`" // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
@@ -845,5 +846,6 @@ class Album_Controller extends \WP_REST_Controller {
 		);
 	}
 }
-// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
