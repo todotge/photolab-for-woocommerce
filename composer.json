@@ -17,7 +17,7 @@
     "test": "phpunit",
     "phpcs": "phpcs --standard=WordPress --warning-severity=0 --extensions=php includes/ templates/ photolab.php",
     "phpcbf": "phpcbf --standard=WordPress --extensions=php includes/ templates/ photolab.php",
-    "phpstan": "phpstan analyse --memory-limit=512M",
+    "phpstan": "phpstan analyse --memory-limit=2G",
     "phpstan:baseline": "phpstan analyse --generate-baseline"
   },
   "config": {
