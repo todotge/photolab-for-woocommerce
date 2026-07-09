@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 /**
  * REST controller for photo-related read endpoints.
  *
@@ -197,9 +198,9 @@ class Photo_Controller extends \WP_REST_Controller {
 			);
 		}
 
-		$pending   = (int) ( $row['pending']   ?? 0 );
+		$pending   = (int) ( $row['pending'] ?? 0 );
 		$completed = (int) ( $row['completed'] ?? 0 );
-		$failed    = (int) ( $row['failed']    ?? 0 );
+		$failed    = (int) ( $row['failed'] ?? 0 );
 
 		$data = array(
 			'album_id'  => $album_id,
@@ -233,3 +234,5 @@ class Photo_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

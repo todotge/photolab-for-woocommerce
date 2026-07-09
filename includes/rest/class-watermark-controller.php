@@ -151,8 +151,8 @@ class Watermark_Controller extends \WP_REST_Controller {
 		Logger::info( 'Watermark_Controller::upload() — richiesta upload watermark.', $context );
 
 		// Validate file presence.
-		if ( empty( $_FILES['watermark'] ) || UPLOAD_ERR_OK !== $_FILES['watermark']['error'] ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			$error_code = isset( $_FILES['watermark']['error'] ) ? (int) $_FILES['watermark']['error'] : 0; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( empty( $_FILES['watermark'] ) || UPLOAD_ERR_OK !== $_FILES['watermark']['error'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
+			$error_code = isset( $_FILES['watermark']['error'] ) ? (int) $_FILES['watermark']['error'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
 			Logger::error( "Watermark_Controller::upload() — file mancante o errore upload (code $error_code).", $context );
 
 			return new \WP_Error(
@@ -164,8 +164,8 @@ class Watermark_Controller extends \WP_REST_Controller {
 
 		// Validate MIME type — must be image/png.
 		$file_info = wp_check_filetype_and_ext(
-			$_FILES['watermark']['tmp_name'], // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			$_FILES['watermark']['name']      // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			$_FILES['watermark']['tmp_name'], // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
+			$_FILES['watermark']['name']      // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
 		);
 
 		if ( 'image/png' !== $file_info['type'] || 'png' !== $file_info['ext'] ) {
@@ -199,7 +199,7 @@ class Watermark_Controller extends \WP_REST_Controller {
 		}
 
 		// Move uploaded file — overwrite existing watermark.
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput
 		if ( ! move_uploaded_file( $_FILES['watermark']['tmp_name'], $dest_path ) ) {
 			Logger::error( "Watermark_Controller::upload() — impossibile spostare il file in $dest_path.", $context );
 
@@ -258,7 +258,13 @@ class Watermark_Controller extends \WP_REST_Controller {
 				$context
 			);
 
-			return new \WP_REST_Response( array( 'success' => true, 'position' => $position ), 200 );
+			return new \WP_REST_Response(
+				array(
+					'success'  => true,
+					'position' => $position,
+				),
+				200
+			);
 		} finally {
 			Logger::clear_context();
 		}

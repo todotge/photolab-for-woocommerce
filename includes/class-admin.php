@@ -223,7 +223,12 @@ class Admin {
 			return;
 		}
 
-		$imagick_available = wp_image_editor_supports( array( 'methods' => array( 'resize' ), 'mime_type' => 'image/png' ) )
+		$imagick_available = wp_image_editor_supports(
+			array(
+				'methods'   => array( 'resize' ),
+				'mime_type' => 'image/png',
+			)
+		)
 			&& class_exists( 'WP_Image_Editor_Imagick' )
 			&& extension_loaded( 'imagick' );
 
@@ -248,3 +253,4 @@ class Admin {
 			'</p></div>';
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

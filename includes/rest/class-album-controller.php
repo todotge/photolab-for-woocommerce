@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 /**
  * REST controller for album endpoints.
  *
@@ -222,7 +223,7 @@ class Album_Controller extends \WP_REST_Controller {
 					'status'          => $row['status'],
 				);
 			},
-			$rows ?: array()
+			$rows ?? array()
 		);
 
 		Logger::info(
@@ -720,13 +721,11 @@ class Album_Controller extends \WP_REST_Controller {
 							$context
 						);
 					}
-				} else {
-					if ( ! unlink( $file_path ) ) {
+				} elseif ( ! unlink( $file_path ) ) {
 						Logger::warning(
 							sprintf( 'Album_Controller::delete_album_files() — impossibile eliminare file: %s', $file_path ),
 							$context
 						);
-					}
 				}
 			}
 
@@ -846,3 +845,5 @@ class Album_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

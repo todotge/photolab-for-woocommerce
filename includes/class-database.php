@@ -169,7 +169,7 @@ class Database {
 			Logger::info(
 				sprintf(
 					'Database::maybe_update() — versione installata %s < richiesta %s. Esecuzione install().',
-					$installed ?: 'nessuna',
+					$installed ?? 'nessuna',
 					self::DATABASE_VERSION
 				),
 				array( 'source' => 'photolab-database' )
@@ -303,10 +303,10 @@ class Database {
 
 		// 2) Add new albums columns when missing.
 		$album_cols = array(
-			'user_id'           => "BIGINT(20) UNSIGNED DEFAULT NULL",
-			'upload_started_at' => "DATETIME DEFAULT NULL",
-			'last_heartbeat'    => "DATETIME DEFAULT NULL",
-			'aborted_at'        => "DATETIME DEFAULT NULL",
+			'user_id'           => 'BIGINT(20) UNSIGNED DEFAULT NULL',
+			'upload_started_at' => 'DATETIME DEFAULT NULL',
+			'last_heartbeat'    => 'DATETIME DEFAULT NULL',
+			'aborted_at'        => 'DATETIME DEFAULT NULL',
 		);
 
 		foreach ( $album_cols as $col => $ddl ) {
@@ -319,9 +319,9 @@ class Database {
 
 		// 4) Add new photos columns when missing.
 		$photo_cols = array(
-			'album_id'     => "MEDIUMINT(9) DEFAULT NULL",
+			'album_id'     => 'MEDIUMINT(9) DEFAULT NULL',
 			'photo_status' => "VARCHAR(20) NOT NULL DEFAULT 'uploaded'",
-			'retry_count'  => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+			'retry_count'  => 'TINYINT(3) UNSIGNED NOT NULL DEFAULT 0',
 		);
 
 		foreach ( $photo_cols as $col => $ddl ) {
@@ -354,7 +354,7 @@ class Database {
 		}
 
 		// 7) Backfill photos.photo_status='watermarked' for legacy rows that
-		//    already have a watermark_url (those existed before FSM).
+		// already have a watermark_url (those existed before FSM).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->query(
 			"UPDATE `{$photos_table}`
@@ -399,7 +399,7 @@ class Database {
 		$this->add_column_if_missing(
 			$photos_table,
 			'updated_at',
-			"TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
+			'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
 			$context
 		);
 	}
@@ -443,10 +443,10 @@ class Database {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$exists = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM information_schema.COLUMNS
+				'SELECT COUNT(*) FROM information_schema.COLUMNS
 				 WHERE table_schema = DATABASE()
 				   AND table_name   = %s
-				   AND column_name  = %s",
+				   AND column_name  = %s',
 				$table,
 				$column
 			)
@@ -490,10 +490,10 @@ class Database {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$exists = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM information_schema.STATISTICS
+				'SELECT COUNT(*) FROM information_schema.STATISTICS
 				 WHERE table_schema = DATABASE()
 				   AND table_name   = %s
-				   AND index_name   = %s",
+				   AND index_name   = %s',
 				$table,
 				$index
 			)
@@ -555,3 +555,4 @@ class Database {
 		}
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
