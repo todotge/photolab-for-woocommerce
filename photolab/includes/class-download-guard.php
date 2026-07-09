@@ -204,3 +204,4 @@ class Download_Guard {
 		return (string) $status;
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

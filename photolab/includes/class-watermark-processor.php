@@ -84,7 +84,7 @@ class Watermark_Processor {
 						$padding = (int) ( $photo_w * 0.02 );
 						$wm_w    = $watermark->getImageWidth();
 						$wm_h    = $watermark->getImageHeight();
-						$x       = $imagick->getImageWidth()  - $wm_w - $padding;
+						$x       = $imagick->getImageWidth() - $wm_w - $padding;
 						$y       = $imagick->getImageHeight() - $wm_h - $padding;
 						$imagick->compositeImage( $watermark, \Imagick::COMPOSITE_OVER, $x, $y );
 					}
@@ -179,11 +179,11 @@ class Watermark_Processor {
 
 				// Resize to max 1200px wide before watermark composition (same
 				// rationale as the Imagick path above).
-				$photo_w   = imagesx( $base );
-				$photo_h   = imagesy( $base );
+				$photo_w = imagesx( $base );
+				$photo_h = imagesy( $base );
 				if ( $photo_w > 1200 ) {
-					$new_w = 1200;
-					$new_h = (int) ( $photo_h * ( 1200 / $photo_w ) );
+					$new_w   = 1200;
+					$new_h   = (int) ( $photo_h * ( 1200 / $photo_w ) );
 					$resized = imagecreatetruecolor( $new_w, $new_h );
 					if ( false !== $resized ) {
 						imagecopyresampled( $resized, $base, 0, 0, 0, 0, $new_w, $new_h, $photo_w, $photo_h );
@@ -292,7 +292,8 @@ class Watermark_Processor {
 			exec( 'which convert 2>/dev/null', $output, $exit_code );
 			$available = ( 0 === $exit_code && ! empty( $output ) );
 		} elseif ( function_exists( 'shell_exec' ) ) {
-			$result    = @shell_exec( 'which convert 2>/dev/null' );
+			$result    = // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			shell_exec( 'which convert 2>/dev/null' );
 			$available = ! empty( trim( (string) $result ) );
 		} else {
 			$available = false;

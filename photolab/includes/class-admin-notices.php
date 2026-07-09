@@ -121,10 +121,10 @@ class Admin_Notices {
 				'<div class="notice notice-%s is-dismissible photolab-notice" data-slug="%s" data-nonce="%s">
 					<p><strong>Photolab:</strong> %s</p>
 				</div>',
-				$type,
-				$slug,
+				esc_attr( $type ),
+				esc_attr( $slug ),
 				esc_attr( $nonce ),
-				$message
+				esc_html( $message )
 			);
 		}
 

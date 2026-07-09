@@ -268,12 +268,12 @@ class Cleanup_Scheduler {
 
 		// ------------------------------------------------------------------
 		// 1. Query expired, still-published photos (batched).
-		//    Skips photos whose album is currently uploading/watermarking/
-		//    deleting (RC-6). Joins on album_id (v2.0.0 FK) with a fallback to
-		//    album_name for legacy rows where album_id is still NULL. Albums
-		//    left in 'idle' OR 'aborted' are eligible — 'aborted' is a terminal
-		//    state with no active writer on the photo rows, so a stuck-then-
-		//    aborted album no longer blocks its expired photos from cleanup.
+		// Skips photos whose album is currently uploading/watermarking/
+		// deleting (RC-6). Joins on album_id (v2.0.0 FK) with a fallback to
+		// album_name for legacy rows where album_id is still NULL. Albums
+		// left in 'idle' OR 'aborted' are eligible — 'aborted' is a terminal
+		// state with no active writer on the photo rows, so a stuck-then-
+		// aborted album no longer blocks its expired photos from cleanup.
 		// ------------------------------------------------------------------
 		$table        = $wpdb->prefix . 'Photolab_photos';
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
@@ -440,6 +440,7 @@ class Cleanup_Scheduler {
 		);
 
 		if ( false === $deleted ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped — exception message, never rendered as HTML.
 			throw new \RuntimeException(
 				sprintf( 'Impossibile eliminare foto ID %d da DB: %s', $photo_id, $wpdb->last_error )
 			);
@@ -657,6 +658,7 @@ class Cleanup_Scheduler {
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
 		if ( ! unlink( $abs_path ) ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped — exception message, never rendered as HTML.
 			throw new \RuntimeException(
 				sprintf( 'Impossibile eliminare file watermark: %s', $abs_path )
 			);
@@ -756,8 +758,8 @@ class Cleanup_Scheduler {
 
 		try {
 			[ $orphan_files, $orphan_photos ] = $this->scan_orphans( $context );
-			$summary['orphan_files']  = $orphan_files;
-			$summary['orphan_photos'] = $orphan_photos;
+			$summary['orphan_files']          = $orphan_files;
+			$summary['orphan_photos']         = $orphan_photos;
 		} catch ( \Throwable $e ) {
 			Logger::error(
 				sprintf( 'run_daily_cleanup — §6.2 eccezione: %s', $e->getMessage() ),
@@ -951,8 +953,8 @@ class Cleanup_Scheduler {
 			// return 0; §6.1.2b must still perform for uploaded photos
 		}
 
-		$fsm     = new State_Machine();
-		$reset   = 0;
+		$fsm      = new State_Machine();
+		$reset    = 0;
 		$by_album = array();
 
 		foreach ( $rows as $row ) {
@@ -1296,8 +1298,8 @@ class Cleanup_Scheduler {
 				$context
 			);
 		} elseif ( ! empty( $aborted ) ) {
-			$upload     = wp_upload_dir();
-			$base       = trailingslashit( $upload['basedir'] ) . 'Photolab/watermarked/';
+			$upload = wp_upload_dir();
+			$base   = trailingslashit( $upload['basedir'] ) . 'Photolab/watermarked/';
 
 			foreach ( $aborted as $album ) {
 				$album_id   = (int) $album->id;
@@ -1663,13 +1665,13 @@ class Cleanup_Scheduler {
 			return 0;
 		}
 
-		$fsm    = new State_Machine();
+		$fsm     = new State_Machine();
 		$settled = 0;
 
 		foreach ( $rows as $row ) {
-			$album_id     = (int) $row->id;
-			$from         = (string) $row->status;
-			$snapshot     = (string) ( $row->watermark_snapshot ?? '' );
+			$album_id = (int) $row->id;
+			$from     = (string) $row->status;
+			$snapshot = (string) ( $row->watermark_snapshot ?? '' );
 
 			$ok = $fsm->transition_album(
 				$album_id,
@@ -1689,7 +1691,8 @@ class Cleanup_Scheduler {
 						&& str_starts_with( $real_snap, $real_assets )
 					) {
 						// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-						@unlink( $snapshot );
+						// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+						unlink( $snapshot );
 					}
 				}
 				delete_option( "photolab_album_{$album_id}_price" );
@@ -1776,3 +1779,4 @@ class Cleanup_Scheduler {
 		return $deleted;
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

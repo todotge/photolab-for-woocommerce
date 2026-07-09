@@ -155,7 +155,7 @@ class State_Machine {
 				$allowed_extra
 			);
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$result = $wpdb->query( $wpdb->prepare( $sql, $values ) );
 
 			if ( '' !== (string) $wpdb->last_error ) {
@@ -272,7 +272,7 @@ class State_Machine {
 				'photo_status'
 			);
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$result = $wpdb->query( $wpdb->prepare( $sql, $values ) );
 
 			if ( '' !== (string) $wpdb->last_error ) {
@@ -484,3 +484,4 @@ class State_Machine {
 		return array( $sql, $values );
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

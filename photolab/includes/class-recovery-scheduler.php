@@ -181,10 +181,10 @@ class Recovery_Scheduler {
 		$albums_table = $wpdb->prefix . 'Photolab_albums';
 
 		// Pick stuck albums in two complementary buckets:
-		//   - have a heartbeat that's older than HEARTBEAT_STALE_MIN.
-		//   - never sent a heartbeat AND upload_started_at is older than
-		//     NO_HEARTBEAT_GRACE_MIN (legacy clients before the heartbeat
-		//     endpoint existed).
+		// - have a heartbeat that's older than HEARTBEAT_STALE_MIN.
+		// - never sent a heartbeat AND upload_started_at is older than
+		// NO_HEARTBEAT_GRACE_MIN (legacy clients before the heartbeat
+		// endpoint existed).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$stuck = $wpdb->get_results(
 			$wpdb->prepare(
@@ -338,3 +338,4 @@ class Recovery_Scheduler {
 		}
 	}
 }
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

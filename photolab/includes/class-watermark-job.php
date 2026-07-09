@@ -106,7 +106,7 @@ class Watermark_Job {
 			'album_id' => $album_id,
 		);
 
-		$album_id = (int) $album_id;
+		$album_id  = (int) $album_id;
 		$photo_ids = array_values( array_filter( array_map( 'intval', $photo_ids ), static fn( $v ) => $v > 0 ) );
 
 		if ( $album_id <= 0 || empty( $photo_ids ) ) {
@@ -167,18 +167,18 @@ class Watermark_Job {
 			return;
 		}
 
-		$watermark_path = (string) ( $album->watermark_snapshot ?? '' );
-		$album_name     = (string) $album->album_name;
-		$safe_album     = sanitize_file_name( $album_name );
-		$upload_dir     = wp_upload_dir();
-		$base           = trailingslashit( $upload_dir['basedir'] ) . 'Photolab';
-		$base_url       = trailingslashit( $upload_dir['baseurl'] ) . 'Photolab';
+		$watermark_path  = (string) ( $album->watermark_snapshot ?? '' );
+		$album_name      = (string) $album->album_name;
+		$safe_album      = sanitize_file_name( $album_name );
+		$upload_dir      = wp_upload_dir();
+		$base            = trailingslashit( $upload_dir['basedir'] ) . 'Photolab';
+		$base_url        = trailingslashit( $upload_dir['baseurl'] ) . 'Photolab';
 		$watermarked_dir = "{$base}/watermarked/{$safe_album}";
 
 		wp_mkdir_p( $watermarked_dir );
 
-		$photos_table    = $wpdb->prefix . 'Photolab_photos';
-		$last_exception  = null;
+		$photos_table   = $wpdb->prefix . 'Photolab_photos';
+		$last_exception = null;
 
 		// ponytail: register shutdown handler that CAS watermarking→failed on
 		// fatal errors (E_ERROR from memory_limit). try/catch cannot catch PHP
@@ -197,7 +197,10 @@ class Watermark_Job {
 				$wpdb->update(
 					$wpdb->prefix . 'Photolab_photos',
 					array( 'photo_status' => 'failed' ),
-					array( 'id' => $current_photo_id, 'photo_status' => 'watermarking' ),
+					array(
+						'id'           => $current_photo_id,
+						'photo_status' => 'watermarking',
+					),
 					array( '%s' ),
 					array( '%d', '%s' )
 				);
@@ -275,11 +278,11 @@ class Watermark_Job {
 				$wm_url = trailingslashit( $base_url ) . 'watermarked/' . $safe_album . '/' . $wm_filename;
 
 				// Insert into Media Library (no metadata generation — deliberate, ~150ms saved).
-				$mime = wp_check_filetype( $wm_full_path );
+				$mime          = wp_check_filetype( $wm_full_path );
 				$attachment_id = wp_insert_attachment(
 					array(
 						'post_title'     => pathinfo( $wm_filename, PATHINFO_FILENAME ),
-						'post_mime_type' => $mime['type'] ?: 'image/jpeg',
+						'post_mime_type' => $mime['type'] ?? 'image/jpeg',
 						'post_status'    => 'inherit',
 					),
 					$wm_full_path
@@ -617,7 +620,7 @@ class Watermark_Job {
 			return array();
 		}
 
-		$size  = wc_get_image_size( 'woocommerce_thumbnail' );
+		$size   = wc_get_image_size( 'woocommerce_thumbnail' );
 		$width  = (int) ( $size['width'] ?? 300 );
 		$height = (int) ( $size['height'] ?? 300 );
 		$crop   = ! empty( $size['crop'] );
@@ -654,3 +657,4 @@ class Watermark_Job {
 
 // Hook registration — process_batch is the AS callback for photolab_watermark_batch.
 add_action( 'photolab_watermark_batch', array( Watermark_Job::class, 'process_batch' ), 10, 2 );
+// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

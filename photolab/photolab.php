@@ -191,8 +191,8 @@ function photolab_log_security_audit(): void {
 	$issues  = 0;
 
 	// 1. Protected directories have .htaccess.
-	$upload   = wp_upload_dir();
-	$base     = trailingslashit( $upload['basedir'] ) . 'Photolab';
+	$upload    = wp_upload_dir();
+	$base      = trailingslashit( $upload['basedir'] ) . 'Photolab';
 	$protected = array( "$base/photos", "$base/watermarked" );
 
 	foreach ( $protected as $dir ) {

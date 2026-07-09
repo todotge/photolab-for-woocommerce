@@ -310,7 +310,8 @@ class Logger {
 			}
 
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			if ( @unlink( $path ) ) {
+			if ( // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			unlink( $path ) ) {
 				++$deleted;
 			} else {
 				self::log(
