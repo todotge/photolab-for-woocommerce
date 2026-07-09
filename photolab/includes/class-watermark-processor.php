@@ -51,9 +51,9 @@ class Watermark_Processor {
 	 * @param string $dest_path      Absolute path where the watermarked copy
 	 *                               must be written.
 	 * @param array  $context        Logger context (typically `['source' => '...']`).
-	 * @return true|string True on success; error message on failure.
+	 * @return bool|string True on success; error message on failure.
 	 */
-	public static function apply( string $source_path, string $watermark_path, string $dest_path, array $context = array() ): true|string {
+	public static function apply( string $source_path, string $watermark_path, string $dest_path, array $context = array() ): bool|string {
 		// Imagick path.
 		if ( extension_loaded( 'imagick' ) && class_exists( 'Imagick' ) ) {
 			try {
@@ -313,14 +313,14 @@ class Watermark_Processor {
 	 * @param string $watermark_path Watermark PNG path, or '' to skip.
 	 * @param string $dest_path      Output path.
 	 * @param array  $context        Logger context.
-	 * @return true|string True on success, error message on failure.
+	 * @return bool|string True on success, error message on failure.
 	 */
 	private static function apply_imagemagick_cli(
 		string $source_path,
 		string $watermark_path,
 		string $dest_path,
 		array $context
-	): true|string {
+	): bool|string {
 
 		// No watermark — copy source directly (fast path).
 		if ( '' === $watermark_path || ! file_exists( $watermark_path ) ) {
