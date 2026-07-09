@@ -43,15 +43,12 @@ jobs:
         with:
           php-version: '8.2'
           tools: composer
+      - uses: reviewdog/action-setup@v1
       - run: composer install
-      - uses: reviewdog/action-phpstan@v1
-        with:
-          github_token: ${{ secrets.github_token }}
-          level: error
-          filter_mode: diff_context
-          fail_on_error: false
-          phpstan_args: "--memory-limit=2G"
-          workdir: photolab
+      - run: phpstan analyse --memory-limit=2G --error-format=raw
+          | reviewdog -f=phpstan -reporter=github-pr-review -level=error
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
 
   phpcs-review:
     name: PHPCS review (PR)
@@ -69,16 +66,12 @@ jobs:
         with:
           php-version: '8.2'
           tools: composer
+      - uses: reviewdog/action-setup@v1
       - run: composer install
-      - uses: reviewdog/action-phpcs@v1
-        with:
-          github_token: ${{ secrets.github_token }}
-          standard: WordPress
-          level: warning
-          filter_mode: diff_context
-          fail_on_error: false
-          phpcs_args: "--warning-severity=0 --extensions=php"
-          workdir: photolab
+      - run: phpcs --report=checkstyle --warning-severity=0 --extensions=php .
+          | reviewdog -f=checkstyle -reporter=github-pr-review -level=warning
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
 
   css:
     name: Tailwind build
