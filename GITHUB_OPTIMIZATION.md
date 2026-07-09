@@ -23,7 +23,7 @@ Sostituisce la parte "errore reale" della AI review con tool deterministici che 
 ### reviewdog + PHPStan
 
 ```yaml
-# .github/workflows/ci.yml — aggiungere dopo il job php
+# .github/workflows/ci.yml — jobs shipped in production
   phpstan-review:
     name: PHPStan review (PR)
     if: github.event_name == 'pull_request'
@@ -36,25 +36,24 @@ Sostituisce la parte "errore reale" della AI review con tool deterministici che 
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           tools: composer
+      - uses: reviewdog/action-setup@v1
       - run: composer install
-      - uses: reviewdog/action-phpstan@v1
-        with:
-          github_token: ${{ secrets.github_token }}
-          level: error
-          filter_mode: diff_context
-          fail_on_error: false
-          phpstan_args: "--memory-limit=2G"
-          workdir: photolab
+      - run: ./vendor/bin/phpstan analyse --memory-limit=2G --error-format=raw
+          | reviewdog -f=phpstan -reporter=github-pr-review -level=error
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
 ```
 
 ### reviewdog + PHPCS
 
 ```yaml
-# stesso file, altro job
+# shipped in ci.yml, same pattern
   phpcs-review:
     name: PHPCS review (PR)
     if: github.event_name == 'pull_request'
@@ -67,86 +66,29 @@ Sostituisce la parte "errore reale" della AI review con tool deterministici che 
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           tools: composer
+      - uses: reviewdog/action-setup@v1
       - run: composer install
-      - uses: reviewdog/action-phpcs@v1
-        with:
-          github_token: ${{ secrets.github_token }}
-          standard: WordPress
-          level: warning
-          filter_mode: diff_context
-          fail_on_error: false
-          phpcs_args: "--warning-severity=0 --extensions=php"
-          workdir: photolab
+      - run: ./vendor/bin/phpcs --standard=WordPress --report=checkstyle --warning-severity=0 --extensions=php includes/ templates/ photolab.php
+          | reviewdog -f=checkstyle -reporter=github-pr-review -level=warning
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
 ```
+
+**Fork PR note:** `pull_request` trigger on fork PRs restricts `GITHUB_TOKEN` to read-only regardless of declared permissions. Fork contributors see reviewdog output as workflow annotations only — inline comments require a `pull_request_target` or `workflow_run` trusted path.
 
 **Vantaggio**: 100% preciso, nessun falso positivo, commenti direttamente sulle linee incriminate nella PR.
 
 ---
 
-## Cluster 2: AI Review (CodeRabbit)
+## Cluster 2: AI Review — DEPRECATED
 
-Sostituisce il DeepSeek custom con CodeRabbit — specializzato per code review, gratis per open source.
-
-### Setup
-
-1. Installare GitHub App: https://github.com/apps/coderabbit
-2. Creare `.coderabbit.yml` nella root del repo:
-
-```yaml
-# .coderabbit.yml
-reviews:
-  profile: assertive
-  request_changes_workflow: true
-  high_level_summary: true
-  poem: false
-  review_status: true
-  collapse_walkthrough: false
-  auto_review:
-    enabled: true
-    drafts: false
-    base_branches:
-      - main
-      - develop
-  path_instructions:
-    - path: "**/*.php"
-      instructions: |
-        Questo è un plugin WordPress + WooCommerce.
-        - Usa WordPress Coding Standards e WooCommerce conventions.
-        - Le classi sono sotto namespace Photolab.
-        - Gli stati album: idle, uploading, watermarking, deleting, aborted.
-        - Gli stati foto: uploaded, watermarking, watermarked, failed, deleted.
-        - Le transizioni di stato sono CAS (Compare-And-Swap).
-        - Logger wraps wc_get_logger().
-        - Le route REST sono sotto namespace photolab/v1.
-        - Watermark_Processor supporta Imagick e GD.
-        - Watermark_Job processa batch async via Action Scheduler.
-        - I metodi con `$context: array` passano log context.
-
-chat:
-  auto_reply: true
-  auto_reply_instructions: |
-    Se ti chiedono "why" su una review, spiega la logica.
-    Se ti chiedono "fix this", proponi codice concreto.
-```
-
-### Perché CodeRabbit > DeepSeek custom
-
-| | DeepSeek attuale | CodeRabbit |
-|---|---|---|
-| Contesto WP/WooCommerce | Nessuno | Configurabile via `path_instructions` |
-| Flow analysis | Solo LLM | Built-in (control flow, data flow) |
-| Linguaggi | PHP only | PHP + JS + CSS |
-| Manutenzione | Script custom da mantenere | SaaS, zero manutenzione |
-| Costo | API key DeepSeek | Gratis per OS |
-| File mancante | `.github/scripts/ai-review.js` non esiste | N/A |
-
-### Azione
-
-Rimuovere `ai-review.yml` e `.github/scripts/` (se esiste) dopo aver attivato CodeRabbit.
+CodeRabbit was considered but the GitHub App is no longer publicly available (`.coderabbit.yml` removed in commit `dd8ae7fa`). The current review stack is reviewdog (deterministic PHPStan + PHPCS) with Looper for AI-assisted review iteration.
 
 ---
 
@@ -172,8 +114,7 @@ Non necessario per il workflow base.
 
 1. **reviewdog + PHPStan** — sostituisce il falso positivo con roba precisa. Impatto: 20 righe di YAML.
 2. **reviewdog + PHPCS** — stesso pattern. Errori WPCS direttamente sulla PR.
-3. **CodeRabbit** — installare GitHub App + creare `.coderabbit.yml`. Disabilitare `ai-review.yml`.
-4. **(Opzionale) Looper** — solo se serve active fixing loop.
+3. **(Opzionale) Looper** — solo se serve active fixing loop.
 
 Risultato finale:
 
@@ -182,8 +123,7 @@ PR aperta
   │
   ├─ reviewdog/PHPStan (deterministico, 100%)  ← errori statici
   ├─ reviewdog/PHPCS (deterministico, 100%)    ← coding standards
-  ├─ CodeRabbit (AI, contestuale)              ← bug, security, design
   └─ CI (PHPCS + PHPStan + test)               ← gate bloccante
 ```
 
-Niente più falsi positivi. I gate veri sono deterministici (PHPStan, PHPCS, test). CodeRabbit è consultivo.
+Niente più falsi positivi. I gate veri sono deterministici (PHPStan, PHPCS, test).

@@ -28,7 +28,7 @@ L10: cleanup_snapshot_file() duplicato — Upload_Controller::cleanup_snapshot_f
 
 L11: Logger::sanitize_context() nested loop (L382-407) — O(n*m) su ogni log call. Regex single pass preg_match($pattern, $key) taglia 10 linee + migliora performance.
 
-L12: Cleanup_Scheduler::run_daily_cleanup() 5 try/catch blocks (L737-777) — loop su [method_name, label] pairs. Taglia ~15 linee.
+L12: Cleanup_Scheduler::run_daily_cleanup_inner() four catch paths — consolidated the first two (find_stuck_watermark_jobs + cleanup_idempotency_transients) into a foreach loop. Taglia ~15 linee.
 
 NATIVE — funzioni standard ignorate
 L13: class-activator.php L275, L320 — elseif ( true ) pattern. else basta. 2 minori.
@@ -46,12 +46,15 @@ Idempotency system	−70	4 helper per edge case
 transizioni duplicati	−150	Un metodo generico
 permissions_check	−40	1 trait
 cleanup_snapshot_file	−30	Duplicato
+notify_admin	−20	Wrapper wp_mail duplicato
 user_can_upload	−22	JS-side cosmetico
 log_security_audit	−50	Duplica activation check
 scan_orphans	−120	Debug tool
 idempotency transients	−60	Non-problema
+daily cleanup shrink	−15	Foreach consolidation
 Log sanitize nested	−10	Regex single pass
-Totale	−930	
+activator elseif	−2	else basta
+Totale	−967	
 WooCommerce/WP Standards
 Hook woocommerce_product_file_download_path usato correttamente in Download_Guard. OK
 WC_Product_Simple() creato con setter chain. OK
