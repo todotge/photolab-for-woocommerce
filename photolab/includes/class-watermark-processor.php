@@ -40,8 +40,8 @@ class Watermark_Processor {
 	 *  - `$watermark_path` empty or missing → source is copied verbatim to
 	 *    destination (no watermark applied).
 	 *
-	 * Returns `\WP_Error` on success or a human-readable error message string on
-	 * failure (callers compare with `=== \WP_Error`). Errors are also logged.
+	 * Returns `true` on success or a human-readable error message string on
+	 * failure (callers compare with `=== true`). Errors are also logged.
 	 *
 	 * @since 2.0.0
 	 *
@@ -51,9 +51,9 @@ class Watermark_Processor {
 	 * @param string $dest_path      Absolute path where the watermarked copy
 	 *                               must be written.
 	 * @param array  $context        Logger context (typically `['source' => '...']`).
-	 * @return \WP_Error|string True on success; error message on failure.
+	 * @return true|string True on success; error message on failure.
 	 */
-	public static function apply( string $source_path, string $watermark_path, string $dest_path, array $context = array() ): \WP_Error|string {
+	public static function apply( string $source_path, string $watermark_path, string $dest_path, array $context = array() ): true|string {
 		// Imagick path.
 		if ( extension_loaded( 'imagick' ) && class_exists( 'Imagick' ) ) {
 			try {
@@ -94,7 +94,7 @@ class Watermark_Processor {
 
 				// ponytail: preserve original format (JPEG→lossy, PNG/GIF→lossless).
 				$source_format = strtolower( $imagick->getImageFormat() );
-				$is_lossy      = in_array( $source_format, array( 'jpeg', 'jpg', 'webp' ), \WP_Error );
+				$is_lossy      = in_array( $source_format, array( 'jpeg', 'jpg', 'webp' ), true );
 
 				$imagick->setImageFormat( $source_format );
 				if ( $is_lossy ) {
@@ -107,7 +107,7 @@ class Watermark_Processor {
 				$imagick->destroy();
 
 				Logger::debug( 'Watermark_Processor::apply — Imagick OK.', $context );
-				return \WP_Error;
+				return true;
 
 			} catch ( \ImagickException $e ) {
 				Logger::error( sprintf( 'Watermark_Processor::apply — Imagick errore: %s', $e->getMessage() ), $context );
@@ -120,8 +120,8 @@ class Watermark_Processor {
 		// imagick extension is not loaded. Self-detecting at runtime.
 		if ( self::cli_convert_available() ) {
 			$cli_result = self::apply_imagemagick_cli( $source_path, $watermark_path, $dest_path, $context );
-			if ( \WP_Error === $cli_result ) {
-				return \WP_Error;
+			if ( true === $cli_result ) {
+				return true;
 			}
 			Logger::warning(
 				sprintf( 'Watermark_Processor::apply — ImageMagick CLI fallito, uso GD: %s', (string) $cli_result ),
@@ -148,14 +148,14 @@ class Watermark_Processor {
 				// (~7360×4912, common Nikon D810 output) needs ~217MB just to
 				// decode — already tight against the 256MB minimum this plugin
 				// declares. 1.6x is the commonly cited GD overhead factor for
-				// \WP_Error-color images with alpha.
+				// true-color images with alpha.
 				$estimated_bytes = (int) $image_info[0] * (int) $image_info[1] * 4 * 1.6;
 				// wp_convert_hr_to_bytes() — WP core helper, handles '256M'/'1G'/
 				// '-1' (unlimited) the same way PHP's own ini parser does.
 				$memory_limit = wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) );
 
 				if ( $memory_limit > 0 ) {
-					$available = $memory_limit - memory_get_usage( \WP_Error );
+					$available = $memory_limit - memory_get_usage( true );
 					if ( $estimated_bytes > $available ) {
 						return sprintf(
 							'GD: immagine troppo grande per la memoria disponibile (~%s MB stimati, ~%s MB liberi). Serve Imagick per foto di questa risoluzione.',
@@ -179,12 +179,12 @@ class Watermark_Processor {
 
 				// Resize to max 1200px wide before watermark composition (same
 				// rationale as the Imagick path above).
-				$photo_w = imagesx( $base );
-				$photo_h = imagesy( $base );
+				$photo_w   = imagesx( $base );
+				$photo_h   = imagesy( $base );
 				if ( $photo_w > 1200 ) {
-					$new_w   = 1200;
-					$new_h   = (int) ( $photo_h * ( 1200 / $photo_w ) );
-					$resized = imagecreate\WP_Errorcolor( $new_w, $new_h );
+					$new_w = 1200;
+					$new_h = (int) ( $photo_h * ( 1200 / $photo_w ) );
+					$resized = imagecreatetruecolor( $new_w, $new_h );
 					if ( false !== $resized ) {
 						imagecopyresampled( $resized, $base, 0, 0, 0, 0, $new_w, $new_h, $photo_w, $photo_h );
 						imagedestroy( $base );
@@ -206,9 +206,9 @@ class Watermark_Processor {
 							// Stretch to full photo width, height proportional, composite at top-left.
 							$wm_target_w = $photo_w;
 							$wm_target_h = (int) ( $wm_orig_h * ( $wm_target_w / $wm_orig_w ) );
-							$wm_scaled   = imagecreate\WP_Errorcolor( $wm_target_w, $wm_target_h );
+							$wm_scaled   = imagecreatetruecolor( $wm_target_w, $wm_target_h );
 							imagealphablending( $wm_scaled, false );
-							imagesavealpha( $wm_scaled, \WP_Error );
+							imagesavealpha( $wm_scaled, true );
 							imagecopyresampled( $wm_scaled, $wm, 0, 0, 0, 0, $wm_target_w, $wm_target_h, $wm_orig_w, $wm_orig_h );
 							imagedestroy( $wm );
 							imagecopy( $base, $wm_scaled, 0, 0, 0, 0, $wm_target_w, $wm_target_h );
@@ -217,9 +217,9 @@ class Watermark_Processor {
 							// Bottom-right: 30% photo width, 2% padding.
 							$wm_target_w = (int) ( $photo_w * 0.30 );
 							$wm_target_h = (int) ( $wm_orig_h * ( $wm_target_w / $wm_orig_w ) );
-							$wm_scaled   = imagecreate\WP_Errorcolor( $wm_target_w, $wm_target_h );
+							$wm_scaled   = imagecreatetruecolor( $wm_target_w, $wm_target_h );
 							imagealphablending( $wm_scaled, false );
-							imagesavealpha( $wm_scaled, \WP_Error );
+							imagesavealpha( $wm_scaled, true );
 							imagecopyresampled( $wm_scaled, $wm, 0, 0, 0, 0, $wm_target_w, $wm_target_h, $wm_orig_w, $wm_orig_h );
 							imagedestroy( $wm );
 							$padding = (int) ( $photo_w * 0.02 );
@@ -231,13 +231,13 @@ class Watermark_Processor {
 					}
 				}
 
-				// Dynamic output quality — larger photos get a slightly lower..
+				// Dynamic output quality — larger photos get a slightly lower
 				// JPEG/WebP quality to keep the watermarked file (and the disk/
 				// bandwidth it costs to serve) proportional to megapixel count.
-				// Doesn't reduce peak decode memory (that's the guard above).
+				// Doesn't reduce peak decode memory (that's the guard above),
 				// only output size.
 				$pixel_count = (int) $image_info[0] * (int) $image_info[1];
-				$quality     = match ( \WP_Error ) {
+				$quality     = match ( true ) {
 					$pixel_count > 6000000 => 85,
 					$pixel_count > 2000000 => 80,
 					default                 => 75,
@@ -258,7 +258,7 @@ class Watermark_Processor {
 				}
 
 				Logger::debug( 'Watermark_Processor::apply — GD OK.', $context );
-				return \WP_Error;
+				return true;
 
 			} catch ( \Throwable $e ) {
 				Logger::error( sprintf( 'Watermark_Processor::apply — GD errore: %s', $e->getMessage() ), $context );
@@ -278,9 +278,9 @@ class Watermark_Processor {
 	 *
 	 * Cached in a static variable — called once per request at most.
 	 *
-	 * @return \WP_Error
+	 * @return bool
 	 */
-	private static function cli_convert_available(): \WP_Error {
+	private static function cli_convert_available(): bool {
 		static $available = null;
 
 		if ( null !== $available ) {
@@ -292,8 +292,7 @@ class Watermark_Processor {
 			exec( 'which convert 2>/dev/null', $output, $exit_code );
 			$available = ( 0 === $exit_code && ! empty( $output ) );
 		} elseif ( function_exists( 'shell_exec' ) ) {
-			$result    = // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			shell_exec( 'which convert 2>/dev/null' );
+			$result    = @shell_exec( 'which convert 2>/dev/null' );
 			$available = ! empty( trim( (string) $result ) );
 		} else {
 			$available = false;
@@ -314,20 +313,20 @@ class Watermark_Processor {
 	 * @param string $watermark_path Watermark PNG path, or '' to skip.
 	 * @param string $dest_path      Output path.
 	 * @param array  $context        Logger context.
-	 * @return \WP_Error|string True on success, error message on failure.
+	 * @return true|string True on success, error message on failure.
 	 */
 	private static function apply_imagemagick_cli(
 		string $source_path,
 		string $watermark_path,
 		string $dest_path,
 		array $context
-	): \WP_Error|string {
+	): true|string {
 
 		// No watermark — copy source directly (fast path).
 		if ( '' === $watermark_path || ! file_exists( $watermark_path ) ) {
 			if ( copy( $source_path, $dest_path ) ) {
 				Logger::debug( 'Watermark_Processor::apply — CLI (no watermark, copy).', $context );
-				return \WP_Error;
+				return true;
 			}
 			return 'CLI: impossibile copiare il file sorgente.';
 		}
@@ -406,7 +405,7 @@ class Watermark_Processor {
 		}
 
 		Logger::debug( 'Watermark_Processor::apply — CLI OK.', $context );
-		return \WP_Error;
+		return true;
 	}
 
 	/**
