@@ -734,25 +734,19 @@ class Cleanup_Scheduler {
 			'logs_deleted'      => 0,
 		);
 
-		try {
-			$summary['stuck_jobs'] = $this->find_stuck_watermark_jobs( $context );
-		} catch ( \Throwable $e ) {
-			Logger::error(
-				sprintf( 'run_daily_cleanup — §6.1.1 eccezione: %s', $e->getMessage() ),
-				$context
-			);
+		// ponytail: foreach instead of 2 identical try/catch blocks.
+		foreach ( array(
+			array( 'find_stuck_watermark_jobs', 'stuck_jobs', '§6.1.1' ),
+			array( 'cleanup_idempotency_transients', 'transients_purged', '§6.1.4' ),
+		) as list( $method, $key, $label ) ) {
+			try {
+				$summary[ $key ] = $this->{$method}( $context );
+			} catch ( \Throwable $e ) {
+				Logger::error( sprintf( 'run_daily_cleanup — %s eccezione: %s', $label, $e->getMessage() ), $context );
+			}
 		}
 
 		// §6.1.2 + §6.1.3 moved to Recovery_Scheduler (every 5 min).
-
-		try {
-			$summary['transients_purged'] = $this->cleanup_idempotency_transients( $context );
-		} catch ( \Throwable $e ) {
-			Logger::error(
-				sprintf( 'run_daily_cleanup — §6.1.4 eccezione: %s', $e->getMessage() ),
-				$context
-			);
-		}
 
 		try {
 			[ $orphan_files, $orphan_photos ] = $this->scan_orphans( $context );

@@ -378,31 +378,18 @@ class Logger {
 	private static function sanitize_context( array $context ): array {
 		/* @var string[] $hints */
 		$hints = (array) apply_filters( 'photolab_log_sensitive_keys', self::SENSITIVE_KEY_HINTS );
+		$hints = array_values( array_filter( $hints, static fn( $h ) => is_string( $h ) && '' !== $h ) );
+
+		if ( empty( $hints ) ) {
+			return $context;
+		}
+
+		// ponytail: single-pass preg_match replaces O(n*m) nested loop.
+		$pattern = '/' . implode( '|', array_map( 'preg_quote', $hints ) ) . '/i';
 
 		foreach ( $context as $key => $value ) {
-			if ( ! is_string( $key ) ) {
-				continue;
-			}
-
-			foreach ( $hints as $hint ) {
-				if ( '' === $hint || ! is_string( $hint ) ) {
-					continue;
-				}
-
-				if ( false !== stripos( $key, $hint ) ) {
-					$context[ $key ] = '***REDACTED***';
-
-					if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-						$logger = wc_get_logger();
-						if ( $logger ) {
-							$logger->debug(
-								sprintf( 'Logger::sanitize_context — redacted key=%s.', $key ),
-								array( 'source' => 'photolab-logger' )
-							);
-						}
-					}
-					break;
-				}
+			if ( is_string( $key ) && preg_match( $pattern, $key ) ) {
+				$context[ $key ] = '***REDACTED***';
 			}
 		}
 
