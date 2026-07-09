@@ -47,21 +47,61 @@ Plugin completamente funzionante con inline watermark. Upload → watermark → 
 - Namespace `Photolab`, PHPDoc completo, `$wpdb->prepare()` sempre
 - Tailwind: mai CDN, solo build locale via `npm run build:css`
 
-## graphify
+## graphify v0.9.7
 
-Knowledge graph in `graphify-out/`. Dopo ogni modifica codice:
 ```bash
-graphify update .                        # AST-only, zero costo API
-graphify-temporal enrich --git           # timestamps
+# Navigazione codebase
+graphify query "<domanda>"         # BFS traversal
+graphify query "<domanda>" --dfs   # DFS traversal
+graphify path "<A>" "<B>"         # shortest path
+graphify explain "<concetto>"      # nodo e vicini
+graphify affected "X"              # reverse traversal
+
+# Aggiornamento
+graphify update .                  # AST-only, zero costo API
+graphify extract . --no-cluster   # estrazione completa headless
+graphify cluster-only .           # ri-clustering
+graphify label .                  # ri-nomina comunità (LLM)
+
+# Diagnostica
+graphify diagnose multigraph      # edge collapse risk
+graphify tree                     # collapsible tree HTML
+graphify benchmark [graph.json]   # token reduction metrics
+
+# Git integration
+graphify clone <github-url>
+graphify merge-graphs <g1> <g2>
+graphify merge-driver
+
+# Memory / feedback loop
+graphify save-result              # salva risultato query
+graphify reflect                  # aggrega in LESSONS.md
 ```
 
-Per domande sul codebase: `graphify query "<domanda>"` o `graphify path "<A>" "<B>"`.
+## graphify-temporal v1.0.0
 
-## graphify-temporal
-
-Tool separato per arricchimento temporale del grafo. Installato via pip.
 ```bash
-/media/luke/TODOT/axis_venv/bin/graphify-temporal enrich --git
-```
+export PATH=/media/luke/TODOT/axis_venv/bin:$PATH
 
-Usare `graphify-temporal impact NODE_A NODE_B` per root-cause tracing prima di grep manuale.
+# Enrich
+graphify-temporal enrich              # mtime
+graphify-temporal enrich --git        # git history (clone-safe)
+graphify-temporal enrich --cross-file # edge cronologici
+
+# Query
+graphify-temporal query "<search>"
+graphify-temporal query --since YYYY-MM-DD
+graphify-temporal query --order newest-first
+
+# Timeline
+graphify-temporal timeline "<node_id>"
+
+# Root-cause tracing (prima di grep manuale!)
+graphify-temporal impact "A" "B"
+graphify-temporal impact "A" "B" --hops 5
+graphify-temporal impact "A" "B" --json
+
+# Stats
+graphify-temporal stats
+graphify-temporal stats --json
+```

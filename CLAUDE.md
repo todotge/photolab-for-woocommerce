@@ -7,21 +7,28 @@ Leggi `ARCHITECTURE.md` per l'architettura completa, `FLOWS.md` per i diagrammi 
 ## Tooling
 
 ```bash
-# Knowledge graph
-graphify query "<domanda>"
-graphify path "<A>" "<B>"
-graphify update .                        # dopo modifiche minori
+# Graphify v0.9.7
+graphify query "<domanda>"        # BFS traversal
+graphify path "<A>" "<B>"        # shortest path
+graphify explain "<concept>"      # nodo explanation
+graphify update .                # AST-only (zero costo API)
+graphify extract . --no-cluster  # headless extraction
+graphify cluster-only .          # ri-clustering
+graphify label .                 # ri-nomina comunità (LLM)
+graphify affected "X"            # reverse traversal
 
-# Temporal enrichment
-/media/luke/TODOT/axis_venv/bin/graphify-temporal enrich --git
+# Graphify-temporal v1.0.0
+PATH=/media/luke/TODOT/axis_venv/bin:$PATH
+graphify-temporal enrich --git
+graphify-temporal query "<search>"
+graphify-temporal timeline "<node_id>"
+graphify-temporal impact "A" "B"
+graphify-temporal stats
 
 # Build
 composer run test                        # PHPUnit
 composer run phpcs                       # Coding standards
 npm run build:css                        # Tailwind CSS
-
-# WP.org i18n
-wp i18n make-pot . languages/photolab.pot --domain=photolab
 ```
 
 ## Architettura (riassunto)
