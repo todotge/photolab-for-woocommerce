@@ -97,6 +97,38 @@ graphify-temporal stats                # copertura temporale
 graphify-temporal stats --json         # JSON output
 ```
 
+## Looper (PR reviewer/fixer)
+
+Looper è un daemon AI che analizza e corregge PR su GitHub.
+
+```bash
+# Stato
+looper ps                       # loop attivi
+looper status                   # salute daemon
+
+# Review/fix su PR
+looper takeover <PR>            # reviewer + fixer (ciclo completo)
+looper review <PR> --loop       # solo review
+looper loop start --type fixer --pr <PR>  # attiva fixer manualmente
+
+# Debug
+looper logs <id> --follow       # stream log
+looper jump <id>                # entra nel worktree
+looper stop <id>                # ferma loop
+```
+
+**Binari**: `/media/luke/TODOT/Applicazioni/looper/looper`
+**gh**: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
+**Config**: `~/.looper/config.toml`
+**Daemon**: `looperd` in esecuzione come foreground detached
+
+### CI Gates (verificati su ogni push)
+
+- PHPStan level 6 (type checking)
+- PHPCS WordPress standard (coding standards)
+- PHPUnit (9 test)
+- reviewdog posta errori come commenti inline sulla PR
+
 ### Comandi Plugin
 
 ```bash

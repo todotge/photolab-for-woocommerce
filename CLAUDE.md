@@ -12,6 +12,34 @@ WordPress + WooCommerce plugin per gestione e vendita massiva di album fotografi
 - `graphify-out/` — Knowledge graph del progetto
 - `.opencode/` — Configurazione OpenCode
 
+## Looper (AI reviewer + fixer)
+
+Looper è un daemon che analizza e corregge PR automaticamente.
+
+```bash
+# Comandi utili
+looper ps                       # stato loop attivi
+looper takeover <PR>            # reviewer + fixer su una PR
+looper review <PR> --loop       # solo reviewer (no fix automatico)
+looper loop start --type fixer --pr <PR>  # attiva fixer manualmente
+looper logs <id> --follow       # log in tempo reale
+looper stop <id>                # ferma un loop
+looper jump <id>                # entra nel worktree
+```
+
+**Quando sei eseguito come reviewer/fixer Looper:**
+- Leggi TUTTI i commenti sulla PR, inclusi reviewdog/PHPStan/PHPCS
+- I commenti reviewdog segnalano errori PHPStan e violazioni WordPress CS — **vanno fixati**
+- Dopo ogni fix: runna `composer run phpcs` e `composer run phpstan` localmente prima di pushare
+- CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit tests
+- reviewdog ripassa automaticamente dopo ogni push
+
+**Configurazione:**
+- Binari: `/media/luke/TODOT/Applicazioni/looper/looper`
+- `gh` custom: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
+- Config: `~/.looper/config.toml`
+- HITL GitHub attivo: se l'agente ha dubbi, chiede via PR comment
+
 ## Tooling
 
 ```bash
