@@ -1,5 +1,4 @@
 <?php
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 /**
  * REST controller for photo-related read endpoints.
  *
@@ -12,6 +11,9 @@
  * @package Photolab
  * @since   2.0.0
  */
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 
 namespace Photolab;
 
@@ -234,5 +236,7 @@ class Photo_Controller extends \WP_REST_Controller {
 		);
 	}
 }
-// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

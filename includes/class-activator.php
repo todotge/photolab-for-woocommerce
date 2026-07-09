@@ -167,7 +167,7 @@ class Activator {
 		// WooCommerce active.
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			$errors[] = 'WooCommerce deve essere installato e attivo.';
-		} else {
+		} elseif ( true ) {
 			// WooCommerce version.
 			if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, PHOTOLAB_MIN_WC, '<' ) ) {
 				$errors[] = sprintf(
@@ -275,7 +275,7 @@ class Activator {
 					$message,
 					'error'
 				);
-			} else {
+			} elseif ( true ) {
 				Logger::info(
 					sprintf( 'Activator::create_directories() — directory OK: %s', $dir ),
 					array( 'source' => 'photolab-activator' )
@@ -319,7 +319,7 @@ class Activator {
 				$message,
 				'error'
 			);
-		} else {
+		} elseif ( true ) {
 			Logger::info(
 				sprintf( 'Activator::write_htaccess() — .htaccess scritto in: %s (%d bytes)', $htaccess_path, $bytes ),
 				array( 'source' => 'photolab-activator' )

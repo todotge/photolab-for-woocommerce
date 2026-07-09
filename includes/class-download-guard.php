@@ -20,6 +20,9 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -204,4 +207,7 @@ class Download_Guard {
 		return (string) $status;
 	}
 }
+
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

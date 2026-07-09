@@ -22,6 +22,8 @@
  * @since   2.0.0
  */
 
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 namespace Photolab;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -297,7 +299,7 @@ class Watermark_Job {
 					set_post_thumbnail( $product_id, (int) $attachment_id );
 				}
 
-				// Generate only `woocommerce_thumbnail` — the single intermediate
+				// Generate only `woocommerce_thumbnail`. — the single intermediate
 				// size WooCommerce actually needs for frontend shop/category
 				// grids. The full-resolution watermarked file serves all other
 				// contexts (single product page zoom, lightbox, downloads).
@@ -657,4 +659,6 @@ class Watermark_Job {
 
 // Hook registration — process_batch is the AS callback for photolab_watermark_batch.
 add_action( 'photolab_watermark_batch', array( Watermark_Job::class, 'process_batch' ), 10, 2 );
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

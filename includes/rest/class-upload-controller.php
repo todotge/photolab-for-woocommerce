@@ -1,5 +1,4 @@
 <?php
-// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 /**
  * REST controller for upload endpoints.
  *
@@ -7,6 +6,9 @@
  *
  * @package Photolab
  */
+
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 
 namespace Photolab;
 
@@ -1521,4 +1523,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		);
 	}
 }
+
+
+
 // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
