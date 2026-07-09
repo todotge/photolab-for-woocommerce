@@ -34,10 +34,13 @@ looper jump <id>                # entra nel worktree
 - CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit tests
 - reviewdog ripassa automaticamente dopo ogni push
 
+**Bot account**: `photosync-team` — review e fix arrivano da questo utente
+**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper parte
 **Configurazione:**
 - Binari: `/media/luke/TODOT/Applicazioni/looper/looper`
 - `gh` custom: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
 - Config: `~/.looper/config.toml`
+- Daemon: `looperd` in esecuzione (foreground detached)
 - HITL GitHub attivo: se l'agente ha dubbi, chiede via PR comment
 
 ## Tooling

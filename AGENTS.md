@@ -117,8 +117,10 @@ looper jump <id>                # entra nel worktree
 looper stop <id>                # ferma loop
 ```
 
+**Bot account**: `photosync-team` — review e fix arrivano da questo utente
+**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper scopre e processa la PR
 **Binari**: `/media/luke/TODOT/Applicazioni/looper/looper`
-**gh**: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
+**gh**: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0) — autenticato come `photosync-team`
 **Config**: `~/.looper/config.toml`
 **Daemon**: `looperd` in esecuzione come foreground detached
 
