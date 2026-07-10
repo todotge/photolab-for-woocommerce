@@ -51,6 +51,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload ZIP to Release
-        run: gh release upload v${{ github.ref_name }} photolab.zip --repo todotge/Photolab
+        run: gh release upload ${{ github.ref_name }} photolab.zip --repo todotge/Photolab
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
