@@ -4,7 +4,7 @@ node_modules
 photolab/graphify-out
 /graphify-out
 .opencode/
-
+GITHUB_OPTIMIZATION.md
 
 /tests/
 vendor/
