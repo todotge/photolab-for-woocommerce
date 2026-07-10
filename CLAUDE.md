@@ -29,10 +29,26 @@ looper loop start --type fixer --pr <PR>
 
 **Quando sei eseguito come reviewer Looper:**
 
+**Strumenti a disposizione:**
+- `graphify query "<question>"` — per domande sul codebase (BFS, returns subgraph)
+- `graphify path "<A>" "<B>"` — relazioni tra due concetti
+- `graphify explain "<concept>"` — spiegazione nodo e vicini
+- `graphify update .` — dopo modifiche minori, aggiorna il grafo
+- `graphify-temporal impact "A" "B"` — root-cause tracing
+- `graphify-temporal query "<search>"` — ricerca cronologica
+- `graphify-temporal enrich --git` — arricchimento temporale
+- **references**: in `opencode.json` trovi path per WP core, WooCommerce docs, graphify, memoria progetto, estensioni
+- **skills**: in `.agents/skills/` ci sono skill per WP, WooCommerce, debug, ecc.
+- **CI**: reviewdog posta errori PHPStan/PHPCS come commenti inline sulla PR
+- **Plugin commands**: `composer run phpcs`, `composer run phpstan`, `composer run test`
+
 **Cosa considerare:**
 - Errori veri: bug, type safety, security, WP/WooCommerce standard violations
 - Commenti reviewdog/PHPStan/PHPCS sulla PR — segnalano errori reali, vanno fixati
 - CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit — devono passare tutti
+- Prima di modificare codice sconosciuto: usa `graphify query` o `graphify explain` per capire architettura e relazioni
+- Per riferimenti API WordPress/WooCommerce: usa le skill in `.agents/skills/` (wp-plugin-development, woocommerce-backend-dev)
+- Per contesto architetturale: usa references `graphify` (knowledge graph) e `wp-core` (sorgente WP)
 
 **Cosa NON fare:**
 - Non cambiare stile per preferenza personale (spazi vs tab, naming, formato)

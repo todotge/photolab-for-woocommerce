@@ -126,31 +126,60 @@ looper stop <id>                # ferma loop
 **Config**: `~/.looper/config.toml`
 **Daemon**: `looperd` in esecuzione come foreground detached
 
-### CI Gates (verificati su ogni push)
+## Strumenti di analisi
 
+### Graphify (knowledge graph)
+Il progetto ha un knowledge graph con 374 nodi, 606 edge, 34 community.
+```bash
+graphify query "<domanda>"        # risposte su codebase (BFS)
+graphify path "<A>" "<B>"         # shortest path tra due concetti
+graphify explain "<concetto>"     # spiegazione nodo e vicini
+graphify update .                 # aggiorna grafo dopo modifiche
+graphify extract . --no-cluster   # estrazione completa
+```
+
+### Graphify-temporal (analisi temporale)
+```bash
+PATH=/media/luke/TODOT/axis_venv/bin:$PATH
+graphify-temporal enrich --git    # arricchimento temporale
+graphify-temporal query "<search>"# cerca nodi per nome/data
+graphify-temporal impact "A" "B"  # root-cause tracing
+graphify-temporal timeline        # cammina catena cronologica
+```
+
+### References (contesto progetto)
+Configurate in `opencode.json`:
+- `wordpress-documentation` — `.agents/skills/` — skill per WP core
+- `woocommerce-docs` — `.agents/skills/` — skill per WooCommerce
+- `graphify` — `./graphify-out` — knowledge graph del progetto
+- `wp-core` — `/media/luke/TODOT/Downloads/wordpress` — sorgente WP 6.8.1
+- `useful-connected-memory` — memoria progetto da claude-code
+- `multidomain-extension` / `photolab-pro-extension` — estensioni
+
+### Skills
+```bash
+graphify              # analisi codebase e knowledge graph
+graphify-temporal     # arricchimento temporale del grafo
+woocommerce-docs      # API, hooks, classi WooCommerce
+wordpress-documentation # funzioni, classi, hooks WordPress
+woocommerce-backend-dev # sviluppo backend WC
+wp-plugin-development   # sviluppo plugin WP
+wp-rest-api           # REST API WordPress
+systematic-debugging  # debug strutturato
+test-driven-development # TDD
+```
+
+### CI Gates (verificati su ogni push)
 - PHPStan level 6 (type checking)
 - PHPCS WordPress standard (coding standards)
 - PHPUnit (9 test)
 - reviewdog posta errori come commenti inline sulla PR
 
 ### Comandi Plugin
-
 ```bash
 cd photolab && npm run build:css   # ricompila Tailwind
 cd photolab && composer run test   # PHPUnit (9 test)
 cd photolab && composer run phpcs  # PHPCS (--warning-severity=0)
 ```
-
-## Skills
-
-Usa i seguenti skill dalla directory `.agents/skills/`:
-- `graphify` / `graphify-temporal` — per analisi codebase
-- `woocommerce-docs` — per API WooCommerce
-- `wordpress-documentation` — per API WordPress
-- `woocommerce-backend-dev` — per sviluppo WC
-- `wp-plugin-development` — per sviluppo WP
-- `wp-rest-api` — per REST API
-- `systematic-debugging` — per debug
-- `test-driven-development` — per TDD
 
 Usa sempre `/graphify` prima di modificare codice sconosciuto.
