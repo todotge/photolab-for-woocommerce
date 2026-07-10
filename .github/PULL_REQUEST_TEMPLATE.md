@@ -8,6 +8,11 @@
 - [ ] Feature
 - [ ] Refactor
 - [ ] Docs
+- [ ] Dependencies
+- [ ] Security
+- [ ] Performance
+- [ ] Testing
+- [ ] Maintenance
 
 ## Checklist
 
