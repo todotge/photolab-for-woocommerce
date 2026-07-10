@@ -42,7 +42,8 @@ jobs:
         with:
           name: photolab
           path: photolab.zip
-      - uses: release-drafter/release-drafter@v6
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
         with:
           config-name: release-drafter.yml
           publish: true
