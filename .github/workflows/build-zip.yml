@@ -41,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: photolab
-          path: ../photolab.zip
+          path: photolab.zip
       - uses: release-drafter/release-drafter@v6
         with:
           config-name: release-drafter.yml
