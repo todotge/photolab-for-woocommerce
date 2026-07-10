@@ -1,0 +1,37 @@
+name: Feature Request
+description: Proposta di nuova funzionalità
+labels: ["type/feature", "status/needs-review"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: Quale problema risolve questa funzionalità?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Soluzione proposta
+      description: Descrivi la soluzione nel dettaglio
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Quale parte del plugin è interessata?
+      options:
+        - upload
+        - watermark
+        - database
+        - rest-api
+        - admin-ui
+        - fsm
+        - cleanup
+        - ci-cd
+        - build
+        - core
+        - multidomain
+        - pro
+        - altro

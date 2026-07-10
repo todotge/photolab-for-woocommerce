@@ -1,0 +1,50 @@
+name: Bug Report
+description: Segnala un bug
+labels: ["type/bugfix", "status/needs-review"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrizione
+      description: Cosa succede? Cosa dovrebbe succedere?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passi per riprodurre
+      description: Come riprodurre il bug passo passo
+      placeholder: |
+        1. Vai su '...'
+        2. Clicca su '....'
+        3. Errore
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento atteso
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Quale parte del plugin è interessata?
+      options:
+        - upload
+        - watermark
+        - database
+        - rest-api
+        - admin-ui
+        - fsm
+        - cleanup
+        - ci-cd
+        - build
+        - core
+        - altro
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione
+      description: Versione del plugin (es. 2.2.5)

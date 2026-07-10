@@ -13,12 +13,12 @@ jobs:
       run:
         working-directory: photolab
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: 8.2
           tools: composer
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
@@ -38,13 +38,19 @@ jobs:
             -x "photolab/tailwind.config.js" \
             -x "photolab/phpstan*" \
             -x "photolab/phpunit*"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v4
         with:
           name: photolab
           path: photolab.zip
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          files: photolab.zip
-          generate_release_notes: true
-          make_latest: true
+          config-name: release-drafter.yml
+          publish: true
+          commit: ${{ github.sha }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload ZIP to Release
+        run: gh release upload ${{ github.ref_name }} photolab.zip --repo todotge/Photolab
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
