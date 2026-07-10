@@ -6,11 +6,6 @@ on:
   schedule:
     - cron: '0 9 * * 1'
 
-permissions:
-  contents: read
-  administration: write
-  security-events: write
-
 jobs:
   enforce:
     runs-on: ubuntu-latest
