@@ -27,6 +27,61 @@ jobs:
       - run: composer run phpstan
       - run: composer run test
 
+  # reviewdog jobs use pull_request trigger, which on fork PRs restricts
+  # GITHUB_TOKEN to read-only regardless of the pull-requests: write permission
+  # declared below. Fork PRs will show reviewer output as workflow annotations
+  # only — inline PR comments require a pull_request_target or workflow_run
+  # trusted path that does not execute untrusted code.
+  phpstan-review:
+    name: PHPStan review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: photolab
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+      - uses: reviewdog/action-setup@v1
+      - run: composer install
+      - run: ./vendor/bin/phpstan analyse --memory-limit=2G --error-format=raw
+          | reviewdog -f=phpstan -reporter=github-pr-review -level=error
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
+
+  phpcs-review:
+    name: PHPCS review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: photolab
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+      - uses: reviewdog/action-setup@v1
+      - run: composer install
+      - run: ./vendor/bin/phpcs --standard=WordPress --report=checkstyle --warning-severity=0 --extensions=php includes/ templates/ photolab.php
+          | reviewdog -f=checkstyle -reporter=github-pr-review -level=warning
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
+
   css:
     name: Tailwind build
     runs-on: ubuntu-latest

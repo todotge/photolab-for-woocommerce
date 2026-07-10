@@ -12,6 +12,49 @@ WordPress + WooCommerce plugin per gestione e vendita massiva di album fotografi
 - `graphify-out/` — Knowledge graph del progetto
 - `.opencode/` — Configurazione OpenCode
 
+## Looper (AI reviewer)
+
+Looper è un daemon che analizza PR su GitHub. Il fixer è disattivato per default.
+
+```bash
+# Comandi utili
+looper ps                       # stato loop attivi
+looper review <PR> --loop       # avvia solo reviewer
+looper logs <id> --follow       # log in tempo reale
+looper stop <id>                # ferma un loop
+
+# Per attivare il fixer manualmente:
+looper loop start --type fixer --pr <PR>
+```
+
+**Quando sei eseguito come reviewer Looper:**
+
+**Cosa considerare:**
+- Errori veri: bug, type safety, security, WP/WooCommerce standard violations
+- Commenti reviewdog/PHPStan/PHPCS sulla PR — segnalano errori reali, vanno fixati
+- CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit — devono passare tutti
+
+**Cosa NON fare:**
+- Non cambiare stile per preferenza personale (spazi vs tab, naming, formato)
+- Non riscrivere codice funzionante "perché più moderno" — se funziona e passa CI, si lascia
+- Non aggiungere commenti al codice ("// this is X") — il codice deve parlare da solo
+- Non estrarre metodi/classi solo per ridurre linee — l'overhead di astrazione non vale il guadagno
+- Non toccare codice non direttamente correlato al fix — una PR fa una cosa sola
+- Non cambiare logica di business (stati FSM, watermark pipeline, prezzi, expiration) se non richiesto esplicitamente
+- Se un fix è ambiguo o richiede una decisione di design → usa HITL (chiedi via PR comment) invece di scegliere arbitrariamente
+- Non attivare il fixer autonomamente — aspetta un comando esplicito
+
+**Regola d'oro**: se il codice passa PHPStan, PHPCS e i test, e non ha bug evidenti → approva e basta. Meglio una review leggera che una modifica peggiore del problema originale.
+
+**Bot account**: `photosync-team` — review e fix arrivano da questo utente
+**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper parte
+**Configurazione:**
+- Binari: `/media/luke/TODOT/Applicazioni/looper/looper`
+- `gh` custom: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
+- Config: `~/.looper/config.toml`
+- Daemon: `looperd` in esecuzione (foreground detached)
+- HITL GitHub attivo: se l'agente ha dubbi, chiede via PR comment
+
 ## Tooling
 
 ```bash
