@@ -1,26 +1,26 @@
 name: Feature Request
-description: Proposta di nuova funzionalità
+description: Propose a new feature
 labels: ["type/feature", "status/needs-review"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problema
-      description: Quale problema risolve questa funzionalità?
+      label: Problem
+      description: What problem does this feature solve?
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Soluzione proposta
-      description: Descrivi la soluzione nel dettaglio
+      label: Proposed solution
+      description: Describe the solution in detail
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
       label: Area
-      description: Quale parte del plugin è interessata?
+      description: Which part of the plugin is affected?
       options:
         - upload
         - watermark
@@ -34,4 +34,4 @@ body:
         - core
         - multidomain
         - pro
-        - altro
+        - other

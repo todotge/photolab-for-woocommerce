@@ -1,34 +1,34 @@
 name: Bug Report
-description: Segnala un bug
+description: Report a bug
 labels: ["type/bugfix", "status/needs-review"]
 body:
   - type: textarea
     id: description
     attributes:
-      label: Descrizione
-      description: Cosa succede? Cosa dovrebbe succedere?
+      label: Description
+      description: What happens? What should happen?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Passi per riprodurre
-      description: Come riprodurre il bug passo passo
+      label: Steps to reproduce
+      description: How to reproduce the bug step by step
       placeholder: |
-        1. Vai su '...'
-        2. Clicca su '....'
-        3. Errore
+        1. Go to '...'
+        2. Click on '....'
+        3. Error
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Comportamento atteso
+      label: Expected behavior
   - type: dropdown
     id: area
     attributes:
       label: Area
-      description: Quale parte del plugin è interessata?
+      description: Which part of the plugin is affected?
       options:
         - upload
         - watermark
@@ -40,11 +40,11 @@ body:
         - ci-cd
         - build
         - core
-        - altro
+        - other
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Versione
-      description: Versione del plugin (es. 2.2.5)
+      label: Version
+      description: Plugin version (e.g. 2.2.5)
