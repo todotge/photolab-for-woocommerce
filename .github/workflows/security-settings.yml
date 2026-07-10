@@ -1,0 +1,28 @@
+name: Security settings
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 9 * * 1'
+
+permissions:
+  contents: read
+  administration: write
+  security-events: write
+
+jobs:
+  enforce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable Dependabot vulnerability alerts
+        run: |
+          gh api -X PUT repos/${{ github.repository }}/vulnerability-alerts --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Enable Dependabot automated security fixes
+        run: |
+          gh api -X PUT repos/${{ github.repository }}/automated-security-fixes --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
