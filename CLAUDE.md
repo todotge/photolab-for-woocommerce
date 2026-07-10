@@ -50,6 +50,20 @@ looper loop start --type fixer --pr <PR>
 - Per riferimenti API WordPress/WooCommerce: usa le skill in `.agents/skills/` (wp-plugin-development, woocommerce-backend-dev)
 - Per contesto architetturale: usa references `graphify` (knowledge graph) e `wp-core` (sorgente WP)
 
+**Label management (obbligatorio su ogni PR):**
+Prima di postare la review, aggiungi i label usando `gh`:
+1. Calcola size da lines changed: `gh pr diff <PR> --name-only | wc -l` — se <20 → size/XS, <100 → size/S, <500 → size/M, <1000 → size/L, else → size/XL
+2. Classifica type dal contenuto del diff
+3. Identifica area dai file modificati
+4. Imposta status in base all'esito della review
+5. Imposta priority (default medium)
+6. Rimuovi vecchi label della stessa categoria prima di aggiungere nuovi (`gh api repos/{owner}/{repo}/issues/{number}/labels -X PUT -f labels='["size/M","type/feature",...]'` sovrascrive tutti i label esistenti)
+
+Comando per impostare i label:
+```
+gh api repos/todotge/Photolab/issues/<PR> -X PUT -f labels='["size/M","type/feature","area/core","area/ci-cd","status/needs-review","priority/medium"]'
+```
+
 **Cosa NON fare:**
 - Non cambiare stile per preferenza personale (spazi vs tab, naming, formato)
 - Non riscrivere codice funzionante "perché più moderno" — se funziona e passa CI, si lascia
