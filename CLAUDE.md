@@ -83,12 +83,13 @@ gh api repos/todotge/Photolab/issues/<PR> -X PUT -f labels='["size/M","type/feat
 **Planner**: issue con label `looper:plan` assegnate a `photosync-team` → Looper scrive specifica e apre PR.
 **Native resume**: sessioni opencode persistono tra restart del daemon.
 
-**Labels gestiti da Looper (45 label):**
+**Labels gestiti da Looper (45 totali):**
 - **size** (5): XS, S, M, L, XL
-- **type** (9): bugfix, feature, refactor, docs, dependencies, security, performance, testing, maintenance
+- **type** (12): bugfix, feature, refactor, docs, dependencies, security, performance, testing, maintenance, bug, documentation, enhancement
 - **status** (5): needs-review, changes-requested, approved, blocked, wip
 - **area** (12): admin-ui, build, ci-cd, cleanup, core, database, fsm, multidomain, pro, rest-api, upload, watermark
 - **priority** (4): critical, high, medium, low
+- **other** (7): duplicate, good first issue, help wanted, invalid, question, wontfix, dependencies
 
 **Regole**: un solo label per categoria (size/type/status/priority), più area possibili. Looper rimuove i vecchi prima di aggiungerne di nuovi.
 **Configurazione:**
