@@ -77,14 +77,18 @@ gh api repos/todotge/Photolab/issues/<PR> -X PUT -f labels='["size/M","type/feat
 **Regola d'oro**: se il codice passa PHPStan, PHPCS e i test, e non ha bug evidenti → approva e basta. Meglio una review leggera che una modifica peggiore del problema originale.
 
 **Bot account**: `photosync-team` — review e fix arrivano da questo utente
-**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper scopre, reviewa, e gestisce label automaticamente
+**Auto-discovery**: Looper scopre PR tramite review request o label `type/*`. Scopre issue tramite label `looper:plan`.
+**Webhook**: eventi in tempo reale (nessun rischio di sicurezza — connessione outbound).
+**Coordinator/triage**: ogni 5 minuti, etichetta automaticamente le nuove issue (`type/*`, `area/*`, `priority/*`).
+**Planner**: issue con label `looper:plan` assegnate a `photosync-team` → Looper scrive specifica e apre PR.
+**Native resume**: sessioni opencode persistono tra restart del daemon.
 
-**Labels gestiti da Looper:**
-- **size**: XS (<20), S (20-99), M (100-499), L (500-999), XL (1000+) — da lines changed
-- **type**: bugfix, feature, refactor, docs, dependencies, security, performance, testing, maintenance
-- **status**: needs-review (default), changes-requested, approved, blocked, wip
-- **area**: upload, watermark, database, rest-api, admin-ui, fsm, cleanup, ci-cd, build, core, multidomain, pro
-- **priority**: critical, high, medium (default), low
+**Labels gestiti da Looper (45 label):**
+- **size** (5): XS, S, M, L, XL
+- **type** (9): bugfix, feature, refactor, docs, dependencies, security, performance, testing, maintenance
+- **status** (5): needs-review, changes-requested, approved, blocked, wip
+- **area** (12): admin-ui, build, ci-cd, cleanup, core, database, fsm, multidomain, pro, rest-api, upload, watermark
+- **priority** (4): critical, high, medium, low
 
 **Regole**: un solo label per categoria (size/type/status/priority), più area possibili. Looper rimuove i vecchi prima di aggiungerne di nuovi.
 **Configurazione:**
