@@ -53,3 +53,4 @@ jobs:
         run: gh release upload ${{ github.ref_name }} ../photolab.zip --repo todotge/Photolab
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
