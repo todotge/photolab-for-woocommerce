@@ -29,10 +29,40 @@ looper loop start --type fixer --pr <PR>
 
 **Quando sei eseguito come reviewer Looper:**
 
+**Strumenti a disposizione:**
+- `graphify query "<question>"` — per domande sul codebase (BFS, returns subgraph)
+- `graphify path "<A>" "<B>"` — relazioni tra due concetti
+- `graphify explain "<concept>"` — spiegazione nodo e vicini
+- `graphify update .` — dopo modifiche minori, aggiorna il grafo
+- `graphify-temporal impact "A" "B"` — root-cause tracing
+- `graphify-temporal query "<search>"` — ricerca cronologica
+- `graphify-temporal enrich --git` — arricchimento temporale
+- **references**: in `opencode.json` trovi path per WP core, WooCommerce docs, graphify, memoria progetto, estensioni
+- **skills**: in `.agents/skills/` ci sono skill per WP, WooCommerce, debug, ecc.
+- **CI**: reviewdog posta errori PHPStan/PHPCS come commenti inline sulla PR
+- **Plugin commands**: `composer run phpcs`, `composer run phpstan`, `composer run test`
+
 **Cosa considerare:**
 - Errori veri: bug, type safety, security, WP/WooCommerce standard violations
 - Commenti reviewdog/PHPStan/PHPCS sulla PR — segnalano errori reali, vanno fixati
 - CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit — devono passare tutti
+- Prima di modificare codice sconosciuto: usa `graphify query` o `graphify explain` per capire architettura e relazioni
+- Per riferimenti API WordPress/WooCommerce: usa le skill in `.agents/skills/` (wp-plugin-development, woocommerce-backend-dev)
+- Per contesto architetturale: usa references `graphify` (knowledge graph) e `wp-core` (sorgente WP)
+
+**Label management (obbligatorio su ogni PR):**
+Prima di postare la review, aggiungi i label usando `gh`:
+1. Calcola size da lines changed: `gh pr diff <PR> --name-only | wc -l` — se <20 → size/XS, <100 → size/S, <500 → size/M, <1000 → size/L, else → size/XL
+2. Classifica type dal contenuto del diff
+3. Identifica area dai file modificati
+4. Imposta status in base all'esito della review
+5. Imposta priority (default medium)
+6. Rimuovi vecchi label della stessa categoria prima di aggiungere nuovi (`gh api repos/{owner}/{repo}/issues/{number}/labels -X PUT -f labels='["size/M","type/feature",...]'` sovrascrive tutti i label esistenti)
+
+Comando per impostare i label:
+```
+gh api repos/todotge/Photolab/issues/<PR> -X PUT -f labels='["size/M","type/feature","area/core","area/ci-cd","status/needs-review","priority/medium"]'
+```
 
 **Cosa NON fare:**
 - Non cambiare stile per preferenza personale (spazi vs tab, naming, formato)
@@ -47,7 +77,16 @@ looper loop start --type fixer --pr <PR>
 **Regola d'oro**: se il codice passa PHPStan, PHPCS e i test, e non ha bug evidenti → approva e basta. Meglio una review leggera che una modifica peggiore del problema originale.
 
 **Bot account**: `photosync-team` — review e fix arrivano da questo utente
-**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper parte
+**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper scopre, reviewa, e gestisce label automaticamente
+
+**Labels gestiti da Looper:**
+- **size**: XS (<20), S (20-99), M (100-499), L (500-999), XL (1000+) — da lines changed
+- **type**: bugfix, feature, refactor, docs, dependencies, security, performance, testing, maintenance
+- **status**: needs-review (default), changes-requested, approved, blocked, wip
+- **area**: upload, watermark, database, rest-api, admin-ui, fsm, cleanup, ci-cd, build, core, multidomain, pro
+- **priority**: critical, high, medium (default), low
+
+**Regole**: un solo label per categoria (size/type/status/priority), più area possibili. Looper rimuove i vecchi prima di aggiungerne di nuovi.
 **Configurazione:**
 - Binari: `/media/luke/TODOT/Applicazioni/looper/looper`
 - `gh` custom: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
