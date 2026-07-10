@@ -63,7 +63,8 @@ looper loop start --type fixer --pr <PR>
 **Regola d'oro**: se il codice passa PHPStan, PHPCS e i test, e non ha bug evidenti → approva e basta. Meglio una review leggera che una modifica peggiore del problema originale.
 
 **Bot account**: `photosync-team` — review e fix arrivano da questo utente
-**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper parte
+**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper scopre, reviewa, e gestisce label automaticamente (size/*, type/*)
+**Labels gestiti da Looper**: size/XS/S/M/L/XL (linee cambiate), type/bugfix/feature/refactor/docs/dependencies
 **Configurazione:**
 - Binari: `/media/luke/TODOT/Applicazioni/looper/looper`
 - `gh` custom: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0)
