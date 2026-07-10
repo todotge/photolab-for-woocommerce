@@ -28,11 +28,22 @@ looper jump <id>                # entra nel worktree
 ```
 
 **Quando sei eseguito come reviewer/fixer Looper:**
-- Leggi TUTTI i commenti sulla PR, inclusi reviewdog/PHPStan/PHPCS
-- I commenti reviewdog segnalano errori PHPStan e violazioni WordPress CS — **vanno fixati**
-- Dopo ogni fix: runna `composer run phpcs` e `composer run phpstan` localmente prima di pushare
-- CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit tests
-- reviewdog ripassa automaticamente dopo ogni push
+
+**Cosa considerare:**
+- Errori veri: bug, type safety, security, WP/WooCommerce standard violations
+- Commenti reviewdog/PHPStan/PHPCS sulla PR — se segnalano errori reali, vanno fixati
+- CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit — devono passare tutti
+
+**Cosa NON fare:**
+- Non cambiare stile per preferenza personale (spazi vs tab, naming, formato)
+- Non riscrivere codice funzionante "perché più moderno" — se funziona e passa CI, si lascia
+- Non aggiungere commenti al codice ("// this is X") — il codice deve parlare da solo
+- Non estrarre metodi/classi solo per ridurre linee — l'overhead di astrazione non vale il guadagno
+- Non toccare codice non direttamente correlato al fix — una PR fa una cosa sola
+- Non cambiare logica di business (stati FSM, watermark pipeline, prezzi, expiration) se non richiesto esplicitamente
+- Se un fix è ambiguo o richiede una decisione di design → usa HITL (chiedi via PR comment) invece di scegliere arbitrariamente
+
+**Regola d'oro**: se il codice passa PHPStan, PHPCS e i test, e non ha bug evidenti → approva e basta. Meglio una review leggera che una modifica peggiore del problema originale.
 
 **Bot account**: `photosync-team` — review e fix arrivano da questo utente
 **Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper parte
