@@ -97,19 +97,21 @@ graphify-temporal stats                # copertura temporale
 graphify-temporal stats --json         # JSON output
 ```
 
-## Looper (PR reviewer/fixer)
+## Looper (PR reviewer)
 
-Looper è un daemon AI che analizza e corregge PR su GitHub.
+Looper è un daemon AI che analizza PR su GitHub. Il fixer è disattivato per default.
 
 ```bash
 # Stato
 looper ps                       # loop attivi
 looper status                   # salute daemon
 
-# Review/fix su PR
-looper takeover <PR>            # reviewer + fixer (ciclo completo)
-looper review <PR> --loop       # solo review
-looper loop start --type fixer --pr <PR>  # attiva fixer manualmente
+# Review su PR
+looper review <PR> --loop       # avvia solo reviewer
+looper takeover <PR>            # reviewer + fixer (ciclo completo, usare solo se serve fix)
+
+# Attivare fixer manualmente (solo dopo review completata)
+looper loop start --type fixer --pr <PR>
 
 # Debug
 looper logs <id> --follow       # stream log
@@ -118,7 +120,7 @@ looper stop <id>                # ferma loop
 ```
 
 **Bot account**: `photosync-team` — review e fix arrivano da questo utente
-**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper scopre e processa la PR
+**Auto-discovery**: richiedere review a `photosync-team` su GitHub → Looper scopre e avvia solo reviewer
 **Binari**: `/media/luke/TODOT/Applicazioni/looper/looper`
 **gh**: `/media/luke/TODOT/Applicazioni/looper/gh` (v2.50.0) — autenticato come `photosync-team`
 **Config**: `~/.looper/config.toml`

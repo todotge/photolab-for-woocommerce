@@ -12,26 +12,26 @@ WordPress + WooCommerce plugin per gestione e vendita massiva di album fotografi
 - `graphify-out/` — Knowledge graph del progetto
 - `.opencode/` — Configurazione OpenCode
 
-## Looper (AI reviewer + fixer)
+## Looper (AI reviewer)
 
-Looper è un daemon che analizza e corregge PR automaticamente.
+Looper è un daemon che analizza PR su GitHub. Il fixer è disattivato per default.
 
 ```bash
 # Comandi utili
 looper ps                       # stato loop attivi
-looper takeover <PR>            # reviewer + fixer su una PR
-looper review <PR> --loop       # solo reviewer (no fix automatico)
-looper loop start --type fixer --pr <PR>  # attiva fixer manualmente
+looper review <PR> --loop       # avvia solo reviewer
 looper logs <id> --follow       # log in tempo reale
 looper stop <id>                # ferma un loop
-looper jump <id>                # entra nel worktree
+
+# Per attivare il fixer manualmente:
+looper loop start --type fixer --pr <PR>
 ```
 
-**Quando sei eseguito come reviewer/fixer Looper:**
+**Quando sei eseguito come reviewer Looper:**
 
 **Cosa considerare:**
 - Errori veri: bug, type safety, security, WP/WooCommerce standard violations
-- Commenti reviewdog/PHPStan/PHPCS sulla PR — se segnalano errori reali, vanno fixati
+- Commenti reviewdog/PHPStan/PHPCS sulla PR — segnalano errori reali, vanno fixati
 - CI gates: PHPStan level 6, PHPCS WordPress standard, PHPUnit — devono passare tutti
 
 **Cosa NON fare:**
@@ -42,6 +42,7 @@ looper jump <id>                # entra nel worktree
 - Non toccare codice non direttamente correlato al fix — una PR fa una cosa sola
 - Non cambiare logica di business (stati FSM, watermark pipeline, prezzi, expiration) se non richiesto esplicitamente
 - Se un fix è ambiguo o richiede una decisione di design → usa HITL (chiedi via PR comment) invece di scegliere arbitrariamente
+- Non attivare il fixer autonomamente — aspetta un comando esplicito
 
 **Regola d'oro**: se il codice passa PHPStan, PHPCS e i test, e non ha bug evidenti → approva e basta. Meglio una review leggera che una modifica peggiore del problema originale.
 
