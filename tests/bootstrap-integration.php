@@ -8,6 +8,7 @@ if ( file_exists( dirname( __DIR__ ) . '/.env.testing' ) ) {
 
 define( 'WP_TESTS_DIR', getenv( 'WP_TESTS_DIR' ) ?: '/tmp/wordpress-tests-lib' );
 define( 'WP_CORE_DIR', getenv( 'WP_CORE_DIR' ) ?: '/tmp/wordpress' );
+define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__ ) . '/vendor/yoast/phpunit-polyfills' );
 
 require_once WP_TESTS_DIR . '/includes/functions.php';
 
@@ -17,11 +18,12 @@ function _manually_load_plugin() {
         require $wc_main . '/woocommerce.php';
     }
     require_once dirname( __DIR__ ) . '/photolab.php';
+    
+    // Ensure Photolab tables exist — must run after WooCommerce is loaded
+    // because Database::install() uses Logger which calls wc_get_logger().
+    $database = new Photolab\Database();
+    $database->install();
 }
 tests_add_filter( 'muplugins_loaded', '_manually_load_plugin' );
 
 require_once WP_TESTS_DIR . '/includes/bootstrap.php';
-
-// Ensure Photolab tables exist
-$database = new Photolab\Database();
-$database->install();
