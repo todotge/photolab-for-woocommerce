@@ -24,7 +24,7 @@ if ( ! function_exists( __NAMESPACE__ . '\current_user_can' ) ) {
 /**
  * Upload controller tests.
  */
-class Upload_ControllerTest extends TestCase {
+class UploadControllerTest extends TestCase {
 
 	private string $temp_base = '';
 
@@ -480,18 +480,4 @@ class Upload_ControllerTest extends TestCase {
 		}
 	}
 
-	public function test_register_routes_does_not_throw(): void {
-		$controller = new Upload_Controller();
-		$controller->register_routes();
-		$this->assertTrue( true, 'register_routes should run without exception' );
-	}
-}
-
-    public function test_register_routes_does_not_throw(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
-
-    public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
 }

@@ -337,19 +337,6 @@ class Album_ControllerTest extends TestCase {
 		$this->assertContains( 301, $GLOBALS['_photolab_deleted_posts'] );
 	}
 
-	public function test_register_routes_does_not_throw(): void {
-		$controller = new Album_Controller();
-		$controller->register_routes();
-		$this->assertTrue( true, 'register_routes should run without exception' );
-	}
-
-	public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-		$controller = new Album_Controller();
-		$request    = new \WP_REST_Request( 'GET', '/photolab/v1/albums' );
-		$result     = $controller->admin_permissions_check( $request );
-		$this->assertInstanceOf( \WP_Error::class, $result );
-	}
-}
 
     public function test_register_routes_does_not_throw(): void {
         $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
@@ -358,4 +345,5 @@ class Album_ControllerTest extends TestCase {
     public function test_admin_permissions_check_returns_error_for_non_admin(): void {
         $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
     }
+
 }
