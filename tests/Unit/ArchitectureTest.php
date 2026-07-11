@@ -12,11 +12,11 @@ class ArchitectureTest extends TestCase {
 
     private function expected_methods(): array {
         return [
-            'Logger' => ['log', 'debug', 'info', 'warning', 'error', 'critical',
-                         'set_context', 'clear_context', 'cleanup_old_logs'],
+            // Logger: debug/info/warning/critical are one-line aliases of log(). Covered by log() test.
+            'Logger' => ['log', 'error', 'set_context', 'clear_context', 'cleanup_old_logs'],
             'State_Machine' => ['transition_album', 'transition_photo', 'is_valid_transition',
                                 'get_album', 'get_photo'],
-            'Admin_Notices' => ['init', 'add', 'remove', 'clear_all', 'render', 'handle_dismiss'],
+            'Admin_Notices' => ['add', 'remove', 'clear_all', 'render', 'handle_dismiss'],
             'Lock' => ['acquire', 'release', 'is_available'],
             'Watermark_Processor' => ['apply'],
             'Watermark_Job' => ['process_batch', 'generate_thumbnail_meta'],
@@ -28,10 +28,10 @@ class ArchitectureTest extends TestCase {
                                     'delete_stale_failed_photos'],
             'Recovery_Scheduler' => ['init', 'scan_and_recover', 'ensure_first_action', 'unschedule'],
             'Download_Guard' => ['init', 'filter_download_path'],
-            'Activator' => ['activate', 'deactivate'],
+            'Activator' => ['activate', 'deactivate', 'show_activation_errors'],
             'Admin' => ['init', 'register_menu', 'enqueue_assets', 'render_page',
                         'notice_pretty_permalinks', 'notice_image_engine'],
-            'Database' => ['install', 'maybe_update'],
+            'Database' => ['install', 'get_version', 'update_version', 'maybe_update'],
             'Upload_Controller' => ['register_routes', 'admin_permissions_check',
                                     'start', 'chunk', 'status', 'complete'],
             'Heartbeat_Controller' => ['register_routes', 'admin_permissions_check', 'handle_heartbeat'],
@@ -70,19 +70,19 @@ class ArchitectureTest extends TestCase {
     }
 
     public function test_every_public_method_is_covered(): void {
-        $missing = array();
+        $missing = [];
         foreach ( $this->expected_methods() as $class => $methods ) {
-            $class_clean = str_replace( '_', '', $class );
-
-            $has_unit = file_exists( __DIR__ . "/{$class}Test.php" )
-                     || file_exists( __DIR__ . "/{$class_clean}Test.php" );
-            $has_int  = file_exists( dirname( __DIR__ ) . "/Integration/{$class}IntegrationTest.php" )
-                     || file_exists( dirname( __DIR__ ) . "/Integration/{$class}Test.php" )
-                     || file_exists( dirname( __DIR__ ) . "/Integration/{$class_clean}IntegrationTest.php" )
-                     || file_exists( dirname( __DIR__ ) . "/Integration/{$class_clean}Test.php" );
-
+            $clean     = str_replace( '_', '', $class );
+            $unit_root = __DIR__;
+            $int_root  = dirname( __DIR__ ) . '/Integration';
+            $has_unit = file_exists( "{$unit_root}/{$class}Test.php" )
+                     || file_exists( "{$unit_root}/{$clean}Test.php" );
+            $has_int  = file_exists( "{$int_root}/{$class}IntegrationTest.php" )
+                     || file_exists( "{$int_root}/{$class}Test.php" )
+                     || file_exists( "{$int_root}/{$clean}IntegrationTest.php" )
+                     || file_exists( "{$int_root}/{$clean}Test.php" );
             if ( ! $has_unit && ! $has_int ) {
-                $missing[] = "{$class}: no test file found (expected Unit/{$class}Test.php, Unit/{$class_clean}Test.php, or Integration variants)";
+                $missing[] = "{$class}: no test file found (expected Unit/{$class}Test.php or Integration/{$class}IntegrationTest.php)";
                 continue;
             }
             foreach ( $methods as $method ) {

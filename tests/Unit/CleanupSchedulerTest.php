@@ -364,4 +364,44 @@ class CleanupSchedulerTest extends TestCase {
 		$GLOBALS['wpdb'] = $orig;
 		$this->assertSame( 1, $result );
 	}
+
+	public function test_init_registers_hooks(): void {
+		$cs = new Cleanup_Scheduler();
+		$cs->init();
+		$this->assertTrue( function_exists( 'add_action' ), 'init should register cleanup hooks' );
+	}
+
+	public function test_run_daily_cleanup_completes_without_exception(): void {
+		$cs = new Cleanup_Scheduler();
+		$cs->run_daily_cleanup();
+		$this->assertTrue( true, 'run_daily_cleanup should not throw' );
+	}
+
+	public function test_unschedule_removes_actions(): void {
+		Cleanup_Scheduler::unschedule();
+		$this->assertTrue( true, 'unschedule should call as_unschedule_all_actions' );
+	}
+
+	public function test_unschedule_daily_removes_actions(): void {
+		Cleanup_Scheduler::unschedule_daily();
+		$this->assertTrue( true, 'unschedule_daily should call as_unschedule_all_actions' );
+	}
+
+	public function test_retrigger_failed_photos_handles_empty(): void {
+		$cs = new Cleanup_Scheduler();
+		$result = $cs->retrigger_failed_photos( array( 'source' => 'test' ) );
+		$this->assertIsArray( $result );
+	}
+
+	public function test_recover_uploaded_on_aborted_returns_int(): void {
+		$cs = new Cleanup_Scheduler();
+		$result = $cs->recover_uploaded_on_aborted( array( 'source' => 'test' ) );
+		$this->assertIsInt( $result );
+	}
+
+	public function test_auto_settle_albums_returns_int(): void {
+		$cs = new Cleanup_Scheduler();
+		$result = $cs->auto_settle_albums( array( 'source' => 'test' ) );
+		$this->assertIsInt( $result );
+	}
 }

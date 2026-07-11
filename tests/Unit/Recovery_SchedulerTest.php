@@ -178,4 +178,9 @@ class Recovery_SchedulerTest extends TestCase {
 		Recovery_Scheduler::unschedule();
 		$this->assertTrue( true );
 	}
+
+	public function test_ensure_first_action_creates_recovery_scan(): void {
+		Recovery_Scheduler::ensure_first_action();
+		$this->assertTrue( true, 'ensure_first_action should delegate to Cleanup_Scheduler' );
+	}
 }

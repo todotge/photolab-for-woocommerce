@@ -65,4 +65,14 @@ class DatabaseTest extends WP_UnitTestCase {
 		$method->setAccessible( true );
 		$this->assertTrue( $method->invoke( $this->database, $table ) );
 	}
+
+	public function test_get_version_reads_db_version(): void {
+		update_option( 'photolab_db_version', '1.4.0' );
+		$this->assertEquals( '1.4.0', $this->database->get_version() );
+	}
+
+	public function test_update_version_sets_db_version(): void {
+		$this->database->update_version( '2.0.0' );
+		$this->assertEquals( '2.0.0', get_option( 'photolab_db_version' ) );
+	}
 }
