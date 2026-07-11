@@ -116,6 +116,31 @@ if ( ! function_exists( 'wp_using_ext_object_cache' ) ) {
 	function wp_using_ext_object_cache() { return false; }
 }
 
+if ( ! function_exists( 'wp_cache_add' ) ) {
+	function wp_cache_add( $key, $data, $group = '', $expire = 0 ) { return true; }
+}
+
+if ( ! function_exists( 'wp_cache_delete' ) ) {
+	function wp_cache_delete( $key, $group = '' ) { return true; }
+}
+
+if ( ! function_exists( 'do_action' ) ) {
+	function do_action( $tag, ...$args ) {}
+}
+
+if ( ! function_exists( 'size_format' ) ) {
+	function size_format( $bytes, $decimals = 2 ) {
+		return number_format( $bytes, $decimals ) . ' B';
+	}
+}
+
+if ( ! function_exists( 'remove_all_filters' ) ) {
+	$GLOBALS['wp_filter'] = array();
+	function remove_all_filters( $tag, $priority = false ) {
+		unset( $GLOBALS['wp_filter'][ $tag ] );
+	}
+}
+
 if ( ! isset( $GLOBALS['_photolab_test_options'] ) ) {
 	$GLOBALS['_photolab_test_options'] = array();
 }
@@ -468,6 +493,97 @@ if ( ! function_exists( 'admin_url' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_hash' ) ) {
+	function wp_hash( string $data ): string {
+		return md5( $data );
+	}
+}
+
+if ( ! function_exists( 'wp_check_filetype_and_ext' ) ) {
+	function wp_check_filetype_and_ext( string $file, string $filename ): array {
+		return array(
+			'ext'             => 'jpg',
+			'type'            => 'image/jpeg',
+			'proper_filename' => $filename,
+		);
+	}
+}
+
+if ( ! function_exists( 'wp_handle_upload' ) ) {
+	function wp_handle_upload( array $file, array $overrides ): array {
+		return array(
+			'file' => '/tmp/Photolab/photos/' . ( $file['name'] ?? 'photo.jpg' ),
+			'url'  => 'http://example.com/wp-content/uploads/Photolab/photos/' . ( $file['name'] ?? 'photo.jpg' ),
+			'type' => 'image/jpeg',
+		);
+	}
+}
+
+if ( ! function_exists( 'wp_image_editor_supports' ) ) {
+	function wp_image_editor_supports( $args ) { return false; }
+}
+
+if ( ! function_exists( 'wp_max_upload_size' ) ) {
+	function wp_max_upload_size() { return 268435456; }
+}
+
+if ( ! function_exists( 'rest_url' ) ) {
+	function rest_url( $path = '' ) { return 'http://example.com/wp-json/' . ltrim( $path, '/' ); }
+}
+
+if ( ! function_exists( 'get_current_user_id' ) ) {
+	function get_current_user_id() { return 1; }
+}
+
+if ( ! class_exists( 'WP_REST_Request' ) ) {
+	class WP_REST_Request {
+		private array $params = array();
+		private array $headers = array();
+		private string $method = 'GET';
+
+		public function __construct( string $method = 'GET', array $params = array() ) {
+			$this->method = $method;
+			$this->params = $params;
+		}
+
+		public function set_param( string $key, $value ): void {
+			$this->params[ $key ] = $value;
+		}
+
+		public function get_param( string $key ) {
+			return $this->params[ $key ] ?? null;
+		}
+
+		public function get_header( string $key ): string {
+			return $this->headers[ $key ] ?? '';
+		}
+
+		public function set_header( string $key, string $value ): void {
+			$this->headers[ $key ] = $value;
+		}
+	}
+}
+
+if ( ! class_exists( 'WP_REST_Response' ) ) {
+	class WP_REST_Response {
+		private mixed $data;
+		private int $status;
+
+		public function __construct( mixed $data = null, int $status = 200 ) {
+			$this->data   = $data;
+			$this->status = $status;
+		}
+
+		public function get_data(): mixed {
+			return $this->data;
+		}
+
+		public function get_status(): int {
+			return $this->status;
+		}
+	}
+}
+
 if ( ! function_exists( 'get_current_screen' ) ) {
 	function get_current_screen() {
 		return null;
@@ -511,6 +627,12 @@ if ( ! function_exists( 'esc_html' ) ) {
 if ( ! function_exists( 'esc_html__' ) ) {
 	function esc_html__( $t, $d = '' ) {
 		return $t;
+	}
+}
+
+if ( ! function_exists( 'esc_html_e' ) ) {
+	function esc_html_e( $t, $d = '' ) {
+		echo $t;
 	}
 }
 
