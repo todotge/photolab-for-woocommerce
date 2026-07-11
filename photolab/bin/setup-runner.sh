@@ -4,7 +4,7 @@
 set -e
 
 RUNNER_DIR="${RUNNER_DIR:-/media/luke/TODOT/actions-runner}"
-RUNNER_VERSION="2.323.0"
+RUNNER_VERSION="2.335.1"
 
 echo "=== Installing self-hosted runner in $RUNNER_DIR ==="
 
