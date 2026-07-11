@@ -474,7 +474,7 @@ class Upload_ControllerTest extends TestCase {
 
 		if ( $result instanceof \WP_REST_Response ) {
 			$data = $result->get_data();
-			$this->arrayHasKey( 'processed', $data );
+			$this->assertArrayHasKey( 'processed', $data );
 		} else {
 			$this->addToAssertionCount( 1 );
 		}
@@ -485,4 +485,13 @@ class Upload_ControllerTest extends TestCase {
 		$controller->register_routes();
 		$this->assertTrue( true, 'register_routes should run without exception' );
 	}
+}
+
+    public function test_register_routes_does_not_throw(): void {
+        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+    }
+
+    public function test_admin_permissions_check_returns_error_for_non_admin(): void {
+        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+    }
 }

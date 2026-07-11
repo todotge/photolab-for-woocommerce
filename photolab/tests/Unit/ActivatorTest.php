@@ -131,4 +131,12 @@ class ActivatorTest extends TestCase {
 			$this->fail( 'Unexpected exception: ' . $e->getMessage() );
 		}
 	}
+
+	public function test_show_activation_errors_outputs_html(): void {
+		set_transient( 'photolab_activation_errors', array( 'Error 1', 'Error 2' ) );
+		ob_start();
+		Activator::show_activation_errors();
+		$output = ob_get_clean();
+		$this->assertStringContainsString( 'Photolab non può essere attivato', $output );
+	}
 }
