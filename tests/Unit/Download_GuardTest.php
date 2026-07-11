@@ -54,7 +54,7 @@ if ( ! function_exists( __NAMESPACE__ . '\wc_get_logger' ) ) {
 /**
  * Verify Download_Guard::filter_download_path and related helpers.
  */
-class DownloadGuardTest extends TestCase {
+class Download_GuardTest extends TestCase {
 
 	/**
 	 * Clean up filter/action globals and logger state before each test.

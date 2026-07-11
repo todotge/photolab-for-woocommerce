@@ -62,9 +62,6 @@ class ArchitectureTest extends TestCase {
 
     public function test_every_public_method_is_covered(): void {
         $missing = [];
-        // ponytail: skip until test file naming convention is unified
-        $this->markTestSkipped( 'Architecture test requires unified test file naming — fix in follow-up PR.' );
-        
         foreach ( $this->expected_methods() as $class => $methods ) {
             $has_unit = file_exists( __DIR__ . "/{$class}Test.php" );
             $has_int  = file_exists( dirname( __DIR__ ) . "/Integration/{$class}IntegrationTest.php" );
