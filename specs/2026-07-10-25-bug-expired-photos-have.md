@@ -70,19 +70,19 @@ AS runs hook → callback found → executes → schedules next single action at
 
 | File | Changes |
 |------|---------|
-| `photolab/includes/class-cleanup-scheduler.php` | Replace `schedule()` and `schedule_daily()` with `ensure_first_action()` helpers. Add `schedule_next()` calls at the end of both callback inners. Both callbacks schedule the next run in `finally` to guarantee follow-up even on error. |
-| `photolab/includes/class-recovery-scheduler.php` | Replace `schedule()` with same pattern. Add `schedule_next()` at end of `scan_and_recover()`. |
-| `photolab/photolab.php` | Update `action_scheduler_init` closure to call the new boot methods. |
+| `photolab/includes/class-cleanup-scheduler.php` | Replace `schedule()` with `ensure_first_action($hook, $interval, $first_run)` and `schedule_daily()` with `ensure_first_daily_action()` (wrapper preserving 3am first run). Add `schedule_next($hook, $interval)` helper. Add `schedule_next()` calls in both callback `finally` blocks. Remove `BATCH_SIZE` constant — no LIMIT on expired photos query. |
+| `photolab/includes/class-recovery-scheduler.php` | Replace `schedule()` with `ensure_first_action()` (includes per-hook migration option `photolab_scheduler_migrated_photolab_recovery_scan`). Add `Cleanup_Scheduler::schedule_next()` at end of `scan_and_recover()` in `finally`. |
+| `photolab/photolab.php` | Update `action_scheduler_init` closure: one-time migration via `photolab_scheduler_migrated_v1` + calls to `ensure_first_action()`, `ensure_first_daily_action()`, `Recovery_Scheduler::ensure_first_action()`. |
 
 ### Key design decisions
 
 1. **Next action in `finally` block**: The `cleanup_expired_photos()` already wraps `_inner()` in try/finally. The `schedule_next()` call goes in the `finally` block so that even if the inner method throws, the next run is still scheduled (resilience).
 
-2. **Boot method name**: `ensure_first_action(string $hook, int $interval, ?int $first_run)` — checks `as_has_scheduled_action()` for the hook, and if nothing is pending, schedules the first `as_schedule_single_action()`.
+2. **Boot methods**: `ensure_first_action(string $hook, int $interval, ?int $first_run)` checks `as_has_scheduled_action()` and seeds the first single action. `ensure_first_daily_action()` calls `ensure_first_action(DAILY_HOOK, DAY_IN_SECONDS, $tomorrow_3am)`, preserving the 3am wall-clock for the first run.  
 
 3. **`unschedule()` unchanged**: `as_unschedule_all_actions()` works on single actions too. No changes needed.
 
-4. **Interval preserved**: `schedule_next()` for `DAILY_HOOK` schedules `time() + DAY_IN_SECONDS`, preserving the daily cadence.
+4. **Interval preserved**: `schedule_next()` for `DAILY_HOOK` schedules `time() + DAY_IN_SECONDS`, preserving the daily cadence. Note: this changes from fixed 3am wall-clock to relative 24h-from-last-run. Drift accumulates slowly (~seconds per run) and is acceptable because cleanup runs daily regardless.
 
 5. **`as_has_scheduled_action()` guard**: The boot method still checks before scheduling, preventing duplicate first actions across multiple `plugins_loaded` fires.
 
@@ -108,7 +108,7 @@ public static function ensure_first_action( string $hook, int $interval, ?int $f
     if ( ! function_exists( 'as_has_scheduled_action' ) || ! function_exists( 'as_schedule_single_action' ) ) {
         return;
     }
-    if ( as_has_scheduled_action( $hook ) ) {
+    if ( as_has_scheduled_action( $hook, array(), 'photolab' ) ) {
         return;
     }
     $when = $first_run ?? time();
@@ -158,8 +158,38 @@ public static function schedule_next( string $hook, int $interval ): void {
 
 ## Migration
 
-On deploy, `as_unschedule_all_actions()` is NOT called for existing recurring actions — the old recurring action will fire one more time (creating a next run via its recurring logic), but after that it's a dead schedule. `ensure_first_action()` on the next `action_scheduler_init` will seed the first single action.
+On deploy, old recurring actions must be explicitly removed. Action Scheduler recurring actions create the next instance on every completion, so they **never** self-drain — the old chain and new single-action chain would run in parallel permanently.
 
-If we want a clean cut, `ensure_first_action()` could call `as_unschedule_all_actions()` before scheduling, but this risks deleting a pending action that's about to fire. The no-unschedule approach is safer.
+### Global migration (all hooks)
 
-A one-time migration check could be added: if `as_next_scheduled_action($hook)` returns a recurring action ID, log a notice and let it expire naturally. But this is optional — the old recurring schedule will drain on its own within one interval.
+In `photolab.php`, the `action_scheduler_init` closure runs a one-time migration guarded by `photolab_scheduler_migrated_v1`:
+
+```php
+$migrated = get_option( 'photolab_scheduler_migrated_v1' );
+if ( ! $migrated ) {
+    foreach ( array(
+        Cleanup_Scheduler::HOOK,
+        Cleanup_Scheduler::DAILY_HOOK,
+        Recovery_Scheduler::HOOK,
+    ) as $hook ) {
+        if ( function_exists( 'as_unschedule_all_actions' ) ) {
+            as_unschedule_all_actions( $hook, array(), 'photolab' );
+        }
+    }
+    update_option( 'photolab_scheduler_migrated_v1', true, false );
+}
+```
+
+This runs exactly once on the first `action_scheduler_init` after deploy. After the migration flag is set, `ensure_first_action()` seeds the first single action.
+
+### Per-hook migration (Recovery_Scheduler)
+
+`Recovery_Scheduler::ensure_first_action()` has an additional per-hook migration (`photolab_scheduler_migrated_photolab_recovery_scan`) as belt-and-suspenders — if Recovery_Scheduler's schedule was ever created independently (e.g. manual tools bypassing the global migration), the per-hook guard ensures its old recurring action is still removed.
+
+### Recovery from failed migration
+
+If `as_unschedule_all_actions()` fails (AS not available), the option flag is NOT set. On the next page load, `action_scheduler_init` fires again and retries the migration. This ensures eventual cleanup even under transient failures.
+
+### No BATCH_SIZE limit
+
+The expired photos query has no `LIMIT` clause. All expired photos are processed in a single job run — each operation is fast (`wp_delete_post`, `wp_delete_attachment`, `unlink`, DB delete), and even hundreds of photos complete well within the 300s Action Scheduler timeout.
