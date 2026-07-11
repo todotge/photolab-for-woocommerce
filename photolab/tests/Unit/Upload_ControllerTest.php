@@ -24,7 +24,7 @@ if ( ! function_exists( __NAMESPACE__ . '\current_user_can' ) ) {
 /**
  * Upload controller tests.
  */
-class UploadControllerTest extends TestCase {
+class Upload_ControllerTest extends TestCase {
 
 	private string $temp_base = '';
 

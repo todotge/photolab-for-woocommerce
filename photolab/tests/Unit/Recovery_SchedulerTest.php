@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Recovery scheduler tests.
  */
-class RecoverySchedulerTest extends TestCase {
+class Recovery_SchedulerTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
