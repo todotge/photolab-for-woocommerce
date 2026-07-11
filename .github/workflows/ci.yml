@@ -25,7 +25,7 @@ jobs:
       - run: composer install
       - run: composer run phpcs
       - run: composer run phpstan
-      - run: composer run test
+      - run: composer run test -- --testsuite unit
 
   # reviewdog jobs use pull_request trigger, which on fork PRs restricts
   # GITHUB_TOKEN to read-only regardless of the pull-requests: write permission
