@@ -20,6 +20,11 @@ define( 'PHOTOLAB_MIN_PHP', '8.1' );
 define( 'PHOTOLAB_MIN_WP', '6.5' );
 define( 'PHOTOLAB_MIN_WC', '8.0' );
 
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 60 * MINUTE_IN_SECONDS );
+define( 'DAY_IN_SECONDS', 24 * HOUR_IN_SECONDS );
+define( 'WEEK_IN_SECONDS', 7 * DAY_IN_SECONDS );
+
 // phpcs:disable NeutronStandard.Functions.TypeHint.NoArgumentType -- stubs
 
 if ( ! function_exists( '_doing_it_wrong' ) ) {
@@ -172,9 +177,36 @@ if ( ! function_exists( 'current_time' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wc_get_logger' ) ) {
+	function wc_get_logger() {
+		return new class() {
+			public function info( $msg, $context = array() ) {}
+			public function debug( $msg, $context = array() ) {}
+			public function warning( $msg, $context = array() ) {}
+			public function error( $msg, $context = array() ) {}
+		};
+	}
+}
+
 if ( ! function_exists( 'as_schedule_single_action' ) ) {
 	function as_schedule_single_action( $timestamp, $hook, $args = array(), $group = '', $priority = 10, $unique = false ) {
 		return 9999;
+	}
+}
+
+if ( ! function_exists( 'as_has_scheduled_action' ) ) {
+	function as_has_scheduled_action( $hook, $args = array(), $group = '' ) {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'as_unschedule_all_actions' ) ) {
+	function as_unschedule_all_actions( $hook, $args = array(), $group = '' ) {}
+}
+
+if ( ! function_exists( 'as_next_scheduled_action' ) ) {
+	function as_next_scheduled_action( $hook, $args = array(), $group = '' ) {
+		return false;
 	}
 }
 
@@ -184,3 +216,5 @@ require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-lock.php';
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-logger.php';
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-watermark-processor.php';
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-watermark-job.php';
+require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-cleanup-scheduler.php';
+require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-recovery-scheduler.php';

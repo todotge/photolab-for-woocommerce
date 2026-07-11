@@ -74,8 +74,10 @@ add_filter(
 		return 120; // seconds — release stuck claims in 2 min instead of 5.
 	}
 );
-// Note: Cleanup_Scheduler::schedule() is NOT called here — Action Scheduler's data
-// store is not yet initialised during activation. Scheduling happens in plugins_loaded.
+// Note: Cleanup_Scheduler and Recovery_Scheduler no longer use
+// as_schedule_recurring_action(). Each callback self-schedules its next
+// single action in a finally block. The action_scheduler_init closure
+// seeds the first run and performs a one-time migration.
 
 /**
  * Bootstrap the plugin after all plugins are loaded.
@@ -127,20 +129,34 @@ function photolab_plugins_loaded(): void {
 	$recovery = new Recovery_Scheduler();
 	$recovery->init();
 
-	// Ensure the recurring AS jobs are queued. Deferred to action_scheduler_init
-	// (fired by Action Scheduler itself once its own runner/data store is
-	// ready) instead of running inline here on plugins_loaded — recurring
-	// schedules created this early were silently rejected by AS (confirmed
-	// live: as_schedule_recurring_action() returned 0 every time, logged
-	// but no row ever landed in wp_actionscheduler_actions), while AS-backed
-	// single actions scheduled later in the request lifecycle (e.g. via
-	// WC()->queue() during a REST request) always worked.
+	// Ensure the first single-action runs are scheduled. Deferred to
+	// action_scheduler_init (fired by Action Scheduler itself once its
+	// own runner/data store is ready) because schedules created earlier
+	// during plugins_loaded were silently rejected by AS.
+	// Each callback self-schedules its next run in a finally block.
+	//
+	// One-time migration: removes old recurring schedules so they don't
+	// run in parallel with the new self-rescheduling single actions.
 	add_action(
 		'action_scheduler_init',
 		static function () {
-			Cleanup_Scheduler::schedule();
-			Cleanup_Scheduler::schedule_daily();
-			Recovery_Scheduler::schedule();
+			$migrated = get_option( 'photolab_scheduler_migrated_v1' );
+			if ( ! $migrated ) {
+				foreach ( array(
+					Cleanup_Scheduler::HOOK,
+					Cleanup_Scheduler::DAILY_HOOK,
+					Recovery_Scheduler::HOOK,
+				) as $hook ) {
+					if ( function_exists( 'as_unschedule_all_actions' ) ) {
+						as_unschedule_all_actions( $hook, array(), 'photolab' );
+					}
+				}
+				update_option( 'photolab_scheduler_migrated_v1', true, false );
+			}
+
+			Cleanup_Scheduler::ensure_first_action( Cleanup_Scheduler::HOOK, DAY_IN_SECONDS );
+			Cleanup_Scheduler::ensure_first_daily_action();
+			Recovery_Scheduler::ensure_first_action();
 		}
 	);
 
