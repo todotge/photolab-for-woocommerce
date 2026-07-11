@@ -541,8 +541,8 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 		private array $headers = array();
 		private string $method = 'GET';
 
-		public function __construct( string $method = 'GET', string $route = '' ) {
-			$this->method = $method;
+		public function __construct( $method = 'GET', $route = '' ) {
+			$this->method = is_string( $method ) ? $method : 'GET';
 		}
 
 		public function set_param( string $key, $value ): void {
