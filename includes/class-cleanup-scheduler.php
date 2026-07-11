@@ -49,13 +49,14 @@ class Cleanup_Scheduler {
 	const WATERMARK_HOOK = 'photolab_watermark_batch';
 
 	/**
-	 * Number of expired photos processed per job execution.
+	 * Maximum number of expired photos processed per job execution.
 	 *
-	 * Keeps individual AS tasks short under high-volume scenarios.
+	 * Set high enough to clear all expired photos in a single run.
+	 * Each photo involves fast operations (wp_delete_post, unlink, DB delete).
 	 *
 	 * @var int
 	 */
-	const BATCH_SIZE = 50;
+	const BATCH_SIZE = 5000;
 
 	/**
 	 * Per-photo watermark retry budget consumed by the daily sweep.
