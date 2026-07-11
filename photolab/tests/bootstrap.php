@@ -20,6 +20,10 @@ defined( 'PHOTOLAB_MIN_PHP' ) || define( 'PHOTOLAB_MIN_PHP', '8.1' );
 defined( 'PHOTOLAB_MIN_WP' ) || define( 'PHOTOLAB_MIN_WP', '6.5' );
 defined( 'PHOTOLAB_MIN_WC' ) || define( 'PHOTOLAB_MIN_WC', '8.0' );
 
+defined( 'KB_IN_BYTES' ) || define( 'KB_IN_BYTES', 1024 );
+defined( 'MB_IN_BYTES' ) || define( 'MB_IN_BYTES', 1024 * KB_IN_BYTES );
+defined( 'GB_IN_BYTES' ) || define( 'GB_IN_BYTES', 1024 * MB_IN_BYTES );
+
 defined( 'MINUTE_IN_SECONDS' ) || define( 'MINUTE_IN_SECONDS', 60 );
 defined( 'HOUR_IN_SECONDS' ) || define( 'HOUR_IN_SECONDS', 60 * MINUTE_IN_SECONDS );
 defined( 'DAY_IN_SECONDS' ) || define( 'DAY_IN_SECONDS', 24 * HOUR_IN_SECONDS );
@@ -85,6 +89,21 @@ if ( ! function_exists( '_n' ) ) {
 	function _n( $s, $p, $n, $d = '' ) { return $n > 1 ? $p : $s; }
 }
 
+if ( ! function_exists( 'wp_convert_hr_to_bytes' ) ) {
+	function wp_convert_hr_to_bytes( $value ) {
+		$value = strtolower( trim( $value ) );
+		$bytes = (int) $value;
+		if ( str_contains( $value, 'g' ) ) {
+			$bytes *= GB_IN_BYTES;
+		} elseif ( str_contains( $value, 'm' ) ) {
+			$bytes *= MB_IN_BYTES;
+		} elseif ( str_contains( $value, 'k' ) ) {
+			$bytes *= KB_IN_BYTES;
+		}
+		return $bytes;
+	}
+}
+
 if ( ! function_exists( 'trailingslashit' ) ) {
 	function trailingslashit( $s ) { return rtrim( $s, '/\\' ) . '/'; }
 }
@@ -97,25 +116,26 @@ if ( ! function_exists( 'wp_using_ext_object_cache' ) ) {
 	function wp_using_ext_object_cache() { return false; }
 }
 
+if ( ! isset( $GLOBALS['_photolab_test_options'] ) ) {
+	$GLOBALS['_photolab_test_options'] = array();
+}
+
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( $key, $default = false ) {
-		static $store = [];
-		return array_key_exists( $key, $store ) ? $store[ $key ] : $default;
+		return array_key_exists( $key, $GLOBALS['_photolab_test_options'] ) ? $GLOBALS['_photolab_test_options'][ $key ] : $default;
 	}
 }
 
 if ( ! function_exists( 'update_option' ) ) {
 	function update_option( $key, $value, $autoload = null ) {
-		static $store = [];
-		$store[ $key ] = $value;
+		$GLOBALS['_photolab_test_options'][ $key ] = $value;
 		return true;
 	}
 }
 
 if ( ! function_exists( 'delete_option' ) ) {
 	function delete_option( $key ) {
-		static $store = [];
-		unset( $store[ $key ] );
+		unset( $GLOBALS['_photolab_test_options'][ $key ] );
 		return true;
 	}
 }
@@ -154,6 +174,15 @@ if ( ! function_exists( 'wp_upload_dir' ) ) {
 if ( ! function_exists( 'wp_mkdir_p' ) ) {
 	function wp_mkdir_p( $path ) {
 		return is_dir( $path ) || mkdir( $path, 0755, true );
+	}
+}
+
+if ( ! function_exists( 'get_bloginfo' ) ) {
+	function get_bloginfo( $show = '', $filter = 'raw' ) {
+		if ( 'version' === $show ) {
+			return '8.0';
+		}
+		return '';
 	}
 }
 
@@ -415,6 +444,18 @@ if ( ! function_exists( 'wp_localize_script' ) ) {
 	function wp_localize_script( $h, $n, $d ) {}
 }
 
+if ( ! function_exists( 'current_user_can' ) ) {
+	function current_user_can( $capability, ...$args ) {
+		return true;
+	}
+}
+
+if ( ! function_exists( 'check_ajax_referer' ) ) {
+	function check_ajax_referer( $action, $query_arg = false, $die = true ) {
+		return true;
+	}
+}
+
 if ( ! function_exists( 'wp_create_nonce' ) ) {
 	function wp_create_nonce( $a = -1 ) {
 		return 'test_nonce';
@@ -452,6 +493,12 @@ if ( ! function_exists( 'settings_fields' ) ) {
 if ( ! function_exists( 'do_settings_sections' ) ) {
 	function do_settings_sections( $p ) {
 		echo '';
+	}
+}
+
+if ( ! function_exists( 'esc_js' ) ) {
+	function esc_js( $text ) {
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
 	}
 }
 
