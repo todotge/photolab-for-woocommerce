@@ -41,16 +41,26 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Load test environment
+        run: |
+          if [ -f .env.testing ]; then
+            export $(grep -v '^#' .env.testing | xargs)
+          fi
+          echo "DB_HOST=${DB_HOST}" >> $GITHUB_ENV
+          echo "DB_USER=${DB_USER}" >> $GITHUB_ENV
+          echo "DB_PASS=${DB_PASS}" >> $GITHUB_ENV
+          echo "DB_NAME=${DB_NAME}" >> $GITHUB_ENV
+
       - name: Install composer dependencies
         run: composer install --no-interaction
 
       - name: Ensure test DB exists
-        run: mysql -u root -e "CREATE DATABASE IF NOT EXISTS wordpress_test"
+        run: mysql -u "$DB_USER" -p"$DB_PASS" -h "$DB_HOST" -e "CREATE DATABASE IF NOT EXISTS $DB_NAME"
 
       - name: Install WP test suite (cached, idempotent)
         run: |
           if [ ! -f /tmp/wordpress-tests-lib/includes/bootstrap.php ]; then
-            bash bin/install-wp-tests.sh wordpress_test root '' localhost latest
+            bash bin/install-wp-tests.sh "$DB_NAME" "$DB_USER" "$DB_PASS" "$DB_HOST" latest
           fi
 
       - name: Install WC test helpers (cached, idempotent)
