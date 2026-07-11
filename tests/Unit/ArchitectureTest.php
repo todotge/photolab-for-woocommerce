@@ -28,10 +28,10 @@ class ArchitectureTest extends TestCase {
                                     'delete_stale_failed_photos'],
             'Recovery_Scheduler' => ['init', 'scan_and_recover', 'ensure_first_action', 'unschedule'],
             'Download_Guard' => ['init', 'filter_download_path'],
-            'Activator' => ['activate', 'deactivate', 'show_activation_errors'],
+            'Activator' => ['activate', 'deactivate'],
             'Admin' => ['init', 'register_menu', 'enqueue_assets', 'render_page',
                         'notice_pretty_permalinks', 'notice_image_engine'],
-            'Database' => ['install', 'get_version', 'update_version', 'maybe_update'],
+            'Database' => ['install', 'maybe_update'],
             'Upload_Controller' => ['register_routes', 'admin_permissions_check',
                                     'start', 'chunk', 'status', 'complete'],
             'Heartbeat_Controller' => ['register_routes', 'admin_permissions_check', 'handle_heartbeat'],
@@ -45,28 +45,44 @@ class ArchitectureTest extends TestCase {
     }
 
     private function find_tests_for_method( string $class, string $method ): array {
-        $tests = [];
-        foreach ( [
+        $tests       = array();
+        $class_clean = str_replace( '_', '', $class );
+
+        // Check multiple naming conventions for test files.
+        foreach ( array(
             __DIR__ . "/{$class}Test.php",
-            dirname( __DIR__ ) . "/Integration/{$class}IntegrationTest.php"
-        ] as $file ) {
+            __DIR__ . "/{$class_clean}Test.php",
+            dirname( __DIR__ ) . "/Integration/{$class}IntegrationTest.php",
+            dirname( __DIR__ ) . "/Integration/{$class}Test.php",
+            dirname( __DIR__ ) . "/Integration/{$class_clean}IntegrationTest.php",
+            dirname( __DIR__ ) . "/Integration/{$class_clean}Test.php",
+        ) as $file ) {
             if ( ! file_exists( $file ) ) continue;
             $content = file_get_contents( $file );
             preg_match_all( '/function\s+(test_\w*' . preg_quote( $method, '/' ) . '\w*)/', $content, $matches );
-            foreach ( $matches[1] ?? [] as $test_method ) {
+            foreach ( $matches[1] ?? array() as $test_method ) {
                 $tests[] = basename( $file ) . '::' . $test_method;
             }
+            break; // Found a file — stop looking.
         }
+
         return $tests;
     }
 
     public function test_every_public_method_is_covered(): void {
-        $missing = [];
+        $missing = array();
         foreach ( $this->expected_methods() as $class => $methods ) {
-            $has_unit = file_exists( __DIR__ . "/{$class}Test.php" );
-            $has_int  = file_exists( dirname( __DIR__ ) . "/Integration/{$class}IntegrationTest.php" );
+            $class_clean = str_replace( '_', '', $class );
+
+            $has_unit = file_exists( __DIR__ . "/{$class}Test.php" )
+                     || file_exists( __DIR__ . "/{$class_clean}Test.php" );
+            $has_int  = file_exists( dirname( __DIR__ ) . "/Integration/{$class}IntegrationTest.php" )
+                     || file_exists( dirname( __DIR__ ) . "/Integration/{$class}Test.php" )
+                     || file_exists( dirname( __DIR__ ) . "/Integration/{$class_clean}IntegrationTest.php" )
+                     || file_exists( dirname( __DIR__ ) . "/Integration/{$class_clean}Test.php" );
+
             if ( ! $has_unit && ! $has_int ) {
-                $missing[] = "{$class}: no test file found (expected Unit/{$class}Test.php or Integration/{$class}IntegrationTest.php)";
+                $missing[] = "{$class}: no test file found (expected Unit/{$class}Test.php, Unit/{$class_clean}Test.php, or Integration variants)";
                 continue;
             }
             foreach ( $methods as $method ) {

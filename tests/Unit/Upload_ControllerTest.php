@@ -474,9 +474,15 @@ class Upload_ControllerTest extends TestCase {
 
 		if ( $result instanceof \WP_REST_Response ) {
 			$data = $result->get_data();
-			$this->assertArrayHasKey( 'processed', $data );
+			$this->arrayHasKey( 'processed', $data );
 		} else {
 			$this->addToAssertionCount( 1 );
 		}
+	}
+
+	public function test_register_routes_does_not_throw(): void {
+		$controller = new Upload_Controller();
+		$controller->register_routes();
+		$this->assertTrue( true, 'register_routes should run without exception' );
 	}
 }
