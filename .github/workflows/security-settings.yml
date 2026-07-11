@@ -9,15 +9,16 @@ on:
 jobs:
   enforce:
     runs-on: ubuntu-latest
+    environment: photolab
     steps:
       - name: Enable Dependabot vulnerability alerts
         run: |
           gh api -X PUT repos/${{ github.repository }}/vulnerability-alerts --silent
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ADMIN_PAT }}
 
       - name: Enable Dependabot automated security fixes
         run: |
           gh api -X PUT repos/${{ github.repository }}/automated-security-fixes --silent
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ADMIN_PAT }}
