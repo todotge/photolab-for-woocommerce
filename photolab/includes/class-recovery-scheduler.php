@@ -2,10 +2,13 @@
 /**
  * Action Scheduler job that recovers crashed uploads.
  *
- * Scans `wp_Photolab_albums` every 15 minutes for rows stuck in
- * `uploading` whose heartbeat is stale (5+ minutes) or whose upload started
- * 10+ minutes ago without a single heartbeat. Marks them `aborted` so the
- * UI can offer Reset / Delete actions.
+ * Scans `wp_Photolab_albums` every 5 minutes for rows stuck in `uploading`
+ * whose heartbeat is stale (5+ minutes) or whose upload started 10+ minutes
+ * ago without a single heartbeat. Marks them `aborted` so the UI can offer
+ * Reset / Delete actions.
+ *
+ * Self-rescheduling single action: each run schedules the next via
+ * `Cleanup_Scheduler::schedule_next()`.
  *
  * @package Photolab
  * @since   2.0.0
@@ -25,6 +28,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Separate from `Cleanup_Scheduler` because it handles a different concern
  * (state recovery vs. retention) and runs on a different cadence.
+ *
+ * Uses self-rescheduling single actions: each run schedules its own follow-up
+ * in the `finally` block so the next run is never created until the current
+ * one completes.
  *
  * @since 2.0.0
  */
@@ -78,47 +85,27 @@ class Recovery_Scheduler {
 	}
 
 	/**
-	 * Schedule the recurring scan.
+	 * Ensure the first single-run action is scheduled for the recovery scan.
 	 *
-	 * Called from `plugins_loaded` (Action Scheduler is not yet ready inside
-	 * `register_activation_hook`).
+	 * Converts the old recurring-action pattern to a self-rescheduling single
+	 * action so the callback always runs before the follow-up is created.
+	 * On first call, removes any lingering old recurring actions via a per-hook
+	 * migration option.
 	 *
-	 * @since 2.0.0
+	 * @since 2.2.6
 	 *
 	 * @return void
 	 */
-	public static function schedule(): void {
-		if ( ! function_exists( 'as_has_scheduled_action' ) ) {
-			return;
+	public static function ensure_first_action(): void {
+		$migrated_key = 'photolab_scheduler_migrated_' . self::HOOK;
+		if ( ! get_option( $migrated_key ) ) {
+			if ( function_exists( 'as_unschedule_all_actions' ) ) {
+				as_unschedule_all_actions( self::HOOK, array(), 'photolab' );
+				update_option( $migrated_key, true, false );
+			}
 		}
 
-		if ( as_has_scheduled_action( self::HOOK ) ) {
-			return;
-		}
-
-		$action_id = as_schedule_recurring_action(
-			time(),
-			self::INTERVAL,
-			self::HOOK,
-			array(),
-			'photolab'
-		);
-
-		// as_schedule_recurring_action() returns 0 on failure (never throws).
-		// Left unchecked, this logged "scheduled" on every plugins_loaded even
-		// when nothing was ever persisted to wp_actionscheduler_actions.
-		if ( ! $action_id ) {
-			Logger::error(
-				'Recovery_Scheduler::schedule() — as_schedule_recurring_action ha restituito 0, scan NON schedulato.',
-				array( 'source' => 'photolab-recovery' )
-			);
-			return;
-		}
-
-		Logger::info(
-			sprintf( 'Recovery_Scheduler::schedule() — recovery scan schedulato ogni 5 min (action_id=%d).', $action_id ),
-			array( 'source' => 'photolab-recovery' )
-		);
+		Cleanup_Scheduler::ensure_first_action( self::HOOK, self::INTERVAL );
 	}
 
 	/**
@@ -151,6 +138,10 @@ class Recovery_Scheduler {
 	 * moves from `uploading` to `aborted`. The user can then call
 	 * `POST /albums/{id}/reset` to retry, or `DELETE /albums/{id}` to drop.
 	 *
+	 * On completion, schedules the next run via
+	 * `Cleanup_Scheduler::schedule_next()` so the follow-up is only created
+	 * after the current run finishes.
+	 *
 	 * @since 2.0.0
 	 *
 	 * @return void
@@ -162,6 +153,7 @@ class Recovery_Scheduler {
 		try {
 			$this->scan_and_recover_inner();
 		} finally {
+			Cleanup_Scheduler::schedule_next( self::HOOK, self::INTERVAL );
 			Logger::clear_context();
 		}
 	}

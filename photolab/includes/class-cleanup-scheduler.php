@@ -55,7 +55,6 @@ class Cleanup_Scheduler {
 	 *
 	 * @var int
 	 */
-	const BATCH_SIZE = 50;
 
 	/**
 	 * Per-photo watermark retry budget consumed by the daily sweep.
@@ -93,45 +92,72 @@ class Cleanup_Scheduler {
 	}
 
 	/**
-	 * Schedule the recurring daily job.
+	 * Ensure a single-run action is scheduled for the given hook.
 	 *
-	 * Safe to call on activation: skips if the action is already queued.
+	 * Idempotent: skips if the action is already queued. Converts the old
+	 * recurring-action pattern to a self-rescheduling single action so the
+	 * callback always runs before the follow-up is created.
+	 *
+	 * @since 2.2.6
+	 *
+	 * @param string   $hook     Action Scheduler hook name.
+	 * @param int      $interval Seconds between runs (used by schedule_next).
+	 * @param int|null $first_run Optional UNIX timestamp for the first run.
 	 *
 	 * @return void
 	 */
-	public static function schedule(): void {
-		if ( ! function_exists( 'as_has_scheduled_action' ) ) {
+	public static function ensure_first_action( string $hook, int $interval, ?int $first_run = null ): void {
+		if ( ! function_exists( 'as_has_scheduled_action' ) || ! function_exists( 'as_schedule_single_action' ) ) {
 			return;
 		}
 
-		if ( as_has_scheduled_action( self::HOOK ) ) {
+		if ( as_has_scheduled_action( $hook, array(), 'photolab' ) ) {
 			return;
 		}
 
-		$action_id = as_schedule_recurring_action(
-			time(),
-			DAY_IN_SECONDS,
-			self::HOOK,
-			array(),
-			'photolab'
-		);
+		$when      = $first_run ?? time();
+		$action_id = as_schedule_single_action( $when, $hook, array(), 'photolab' );
 
-		// as_schedule_recurring_action() returns 0 on failure (never throws).
-		// Left unchecked, this logs "scheduled" every time plugins_loaded runs
-		// even when nothing was ever persisted — which is exactly what masked
-		// this hook never actually landing in wp_actionscheduler_actions.
 		if ( ! $action_id ) {
 			Logger::error(
-				'Cleanup_Scheduler::schedule() — as_schedule_recurring_action ha restituito 0, job NON schedulato.',
+				sprintf( 'Cleanup_Scheduler::ensure_first_action(%s) — as_schedule_single_action ha restituito 0.', $hook ),
 				array( 'source' => 'photolab-cleanup' )
 			);
 			return;
 		}
 
 		Logger::info(
-			sprintf( 'Cleanup_Scheduler::schedule() — job giornaliero schedulato (action_id=%d).', $action_id ),
+			sprintf( 'Cleanup_Scheduler::ensure_first_action(%s) — schedulato (action_id=%d).', $hook, $action_id ),
 			array( 'source' => 'photolab-cleanup' )
 		);
+	}
+
+	/**
+	 * Schedule the next run of a self-rescheduling action.
+	 *
+	 * Called from the finally block of each job callback so the next run
+	 * is only created after the current one has completed.
+	 *
+	 * @since 2.2.6
+	 *
+	 * @param string $hook     Action Scheduler hook name.
+	 * @param int    $interval Seconds from now for the next run.
+	 *
+	 * @return void
+	 */
+	public static function schedule_next( string $hook, int $interval ): void {
+		if ( ! function_exists( 'as_schedule_single_action' ) ) {
+			return;
+		}
+
+		$action_id = as_schedule_single_action( time() + $interval, $hook, array(), 'photolab' );
+
+		if ( ! $action_id ) {
+			Logger::error(
+				sprintf( 'Cleanup_Scheduler::schedule_next(%s) — as_schedule_single_action ha restituito 0.', $hook ),
+				array( 'source' => 'photolab-cleanup' )
+			);
+		}
 	}
 
 	/**
@@ -155,57 +181,21 @@ class Cleanup_Scheduler {
 	}
 
 	/**
-	 * Schedule the daily failsafe sweep.
+	 * Ensure the daily failsafe sweep is scheduled (single action).
 	 *
-	 * Runs every 24 hours starting tomorrow at 03:00 site-time. Distinct from
-	 * the per-album recovery scan (`photolab_recovery_scan`, 15 min) and from
-	 * the expired-photos retention job (`photolab_cleanup_expired_photos`, 24h).
+	 * Idempotent: skips if already queued. First run defaults to tomorrow
+	 * at 03:00 site time; falls back to +1 hour on strtotime failure.
 	 *
-	 * Safe to call on every `plugins_loaded`: skips when the action is already
-	 * queued.
-	 *
-	 * @since 2.0.0
+	 * @since 2.2.6
 	 *
 	 * @return void
 	 */
-	public static function schedule_daily(): void {
-		if ( ! function_exists( 'as_has_scheduled_action' ) ) {
-			return;
-		}
-
-		if ( as_has_scheduled_action( self::DAILY_HOOK ) ) {
-			return;
-		}
-
+	public static function ensure_first_daily_action(): void {
 		$first_run = (int) strtotime( 'tomorrow 03:00:00' );
 		if ( $first_run <= 0 ) {
 			$first_run = time() + HOUR_IN_SECONDS;
 		}
-
-		$action_id = as_schedule_recurring_action(
-			$first_run,
-			DAY_IN_SECONDS,
-			self::DAILY_HOOK,
-			array(),
-			'photolab'
-		);
-
-		if ( ! $action_id ) {
-			Logger::error(
-				'Cleanup_Scheduler::schedule_daily() — as_schedule_recurring_action ha restituito 0, job NON schedulato.',
-				array( 'source' => 'photolab-cleanup' )
-			);
-			return;
-		}
-
-		Logger::info(
-			sprintf(
-				'Cleanup_Scheduler::schedule_daily() — daily cleanup schedulato (action_id=%d); primo run @ %s.',
-				$action_id,
-				gmdate( 'Y-m-d H:i:s', $first_run )
-			),
-			array( 'source' => 'photolab-cleanup' )
-		);
+		self::ensure_first_action( self::DAILY_HOOK, DAY_IN_SECONDS, $first_run );
 	}
 
 	/**
@@ -249,6 +239,7 @@ class Cleanup_Scheduler {
 		try {
 			$this->cleanup_expired_photos_inner();
 		} finally {
+			self::schedule_next( self::HOOK, DAY_IN_SECONDS );
 			Logger::clear_context();
 		}
 	}
@@ -298,10 +289,8 @@ class Cleanup_Scheduler {
 				       WHERE ( ( p.album_id IS NOT NULL AND a.id = p.album_id )
 				               OR ( p.album_id IS NULL AND a.album_name = p.album_name ) )
 				         AND a.status IN ( 'idle', 'aborted' )
-				   )
-				 LIMIT %d",
-				$now_utc,
-				self::BATCH_SIZE
+				   )",
+				$now_utc
 			)
 		);
 
@@ -702,6 +691,7 @@ class Cleanup_Scheduler {
 		try {
 			$this->run_daily_cleanup_inner();
 		} finally {
+			self::schedule_next( self::DAILY_HOOK, DAY_IN_SECONDS );
 			Logger::clear_context();
 		}
 	}
