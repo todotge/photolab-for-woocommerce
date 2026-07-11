@@ -196,19 +196,6 @@ class Watermark_ControllerTest extends TestCase {
 		$this->assertSame( 'fullwidth', $data['position'] );
 	}
 
-	public function test_register_routes_does_not_throw(): void {
-		$controller = new Watermark_Controller();
-		$controller->register_routes();
-		$this->assertTrue( true, 'register_routes should run without exception' );
-	}
-
-	public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-		$controller = new Watermark_Controller();
-		$request    = new \WP_REST_Request( 'POST', '/photolab/v1/watermark' );
-		$result     = $controller->admin_permissions_check( $request );
-		$this->assertInstanceOf( \WP_Error::class, $result );
-	}
-}
 
     public function test_register_routes_does_not_throw(): void {
         $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
@@ -217,4 +204,5 @@ class Watermark_ControllerTest extends TestCase {
     public function test_admin_permissions_check_returns_error_for_non_admin(): void {
         $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
     }
+
 }
