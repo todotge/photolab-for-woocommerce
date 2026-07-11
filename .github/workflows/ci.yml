@@ -62,7 +62,16 @@ jobs:
           fi
 
       - name: Run integration tests
-        run: vendor/bin/phpunit --testsuite integration --bootstrap tests/bootstrap-integration.php
+        run: vendor/bin/phpunit --testsuite integration --bootstrap tests/bootstrap-integration.php --log-junit junit.xml
+
+      - name: Publish test results
+        uses: dorny/test-reporter@v2
+        if: success() || failure()
+        with:
+          name: Integration Tests
+          path: photolab/junit.xml
+          reporter: java-junit
+          fail-on-error: false
 
   # reviewdog jobs use pull_request trigger, which on fork PRs restricts
   # GITHUB_TOKEN to read-only regardless of the pull-requests: write permission
