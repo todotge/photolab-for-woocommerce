@@ -94,10 +94,11 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 
 	public function test_render_page_includes_template(): void {
 		global $wp_scripts;
-		// Ensure wp_scripts is initialized before render.
 		if ( ! isset( $wp_scripts ) ) {
 			$wp_scripts = new \WP_Scripts();
 		}
+
+		wp_set_current_user( $this->factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		ob_start();
 		@$this->admin->render_page(); // suppress template inclusion warnings

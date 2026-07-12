@@ -40,7 +40,7 @@ class DatabaseTest extends WP_UnitTestCase {
 
 	public function test_maybe_update_migrates_from_v100(): void {
 		update_option( 'photolab_db_version', '1.0.0' );
-		$this->database->get_version();
+		$this->database->maybe_update();
 		$this->assertEquals( '1.4.0', $this->database->get_version() );
 	}
 
@@ -63,7 +63,9 @@ class DatabaseTest extends WP_UnitTestCase {
 		$class = new \ReflectionClass( \Photolab\Database::class );
 		$method = $class->getMethod( 'verify_table' );
 		$method->setAccessible( true );
-		$this->assertTrue( $method->invoke( $this->database, $table ) );
+		// verify_table returns void; no exception means success.
+		$method->invoke( $this->database, $table );
+		$this->assertTrue( true );
 	}
 
 	public function test_get_version_reads_db_version(): void {

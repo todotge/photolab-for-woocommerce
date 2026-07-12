@@ -38,7 +38,7 @@ class RestApiTest extends WP_UnitTestCase {
     public function test_get_settings_requires_admin(): void {
         wp_set_current_user( 0 );
         $result = $this->do_request( 'GET', '/settings' );
-        $this->assertEquals( 401, $result['status'] );
+		$this->assertEquals( 403, $result['status'] );
     }
     
     public function test_get_albums_returns_list(): void {

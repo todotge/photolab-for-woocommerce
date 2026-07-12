@@ -14,7 +14,7 @@ class RecoveryScanTest extends WP_UnitTestCase {
         $this->photos_table = $wpdb->prefix . 'Photolab_photos';
     }
     
-    public function test_aborts_stale_uploading_album(): void {
+    public function test_aborts_and_settles_stale_uploading_album(): void {
         global $wpdb;
         $album_name = 'stale-upload-' . uniqid();
         $wpdb->insert( $this->albums_table, [
@@ -31,7 +31,9 @@ class RecoveryScanTest extends WP_UnitTestCase {
         $status = $wpdb->get_var( $wpdb->prepare(
             "SELECT status FROM {$this->albums_table} WHERE id = %d", $album_id
         ) );
-        $this->assertEquals( 'aborted', $status );
+        // Recovery aborts (uploading→aborted), then auto_settle_albums
+        // settles to idle (aborted+0 photos→idle).
+        $this->assertEquals( 'idle', $status );
     }
     
     public function test_skips_recent_uploading_album(): void {
