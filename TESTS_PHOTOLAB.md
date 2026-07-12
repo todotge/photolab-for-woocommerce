@@ -33,7 +33,7 @@ tests/
 ├── bootstrap.php                  # Unit: WP/WC stubs (no real WordPress)
 ├── bootstrap-integration.php      # Integration: loads real WP + WC + DB
 ├── Unit/
-│   ├── ArchitectureTest.php       # Coverage guard (19 files)
+│   ├── ArchitectureTest.php       # Coverage guard (16 classes)
 │   ├── ActivatorTest.php
 │   ├── AdminNoticesTest.php
 │   ├── AdminTest.php
@@ -444,21 +444,15 @@ Notes:
 
 ### GitHub Actions
 
-Unit tests run on every push and PR across PHP 8.1, 8.2, 8.3. Integration tests run on PR only on the self-hosted runner.
+All jobs run on push to `main` and PRs (skippable with the `ci:skip` label). Markdown-only changes are ignored via `paths-ignore`. Duplicate runs on the same ref are cancelled via `concurrency`.
 
-```yaml
-# .github/workflows/ci.yml
-php:
-  strategy:
-    matrix:
-      php: ['8.1', '8.2', '8.3']
-  steps:
-    - run: composer run test -- --testsuite unit
+| Job | Runner | Triggers | Validates |
+|---|---|---|---|
+| `php` (matrix 8.1, 8.2, 8.3) | `ubuntu-latest` | push + PR | PHPCS (WordPress), PHPStan (level 6), unit tests |
+| `integration` | `self-hosted` | PR only (non-draft) | WP_UnitTestCase with real MySQL + WooCommerce |
+| `css` | `ubuntu-latest` | push + PR | `npm run build:css` output non-empty |
 
-integration:
-  runs-on: self-hosted
-  if: github.event_name == 'pull_request' && !github.event.pull_request.draft
-```
+On PRs — and only on PHP 8.2 to avoid duplicates — PHPCS and PHPStan results are posted as inline review comments via reviewdog.
 
 ### Self-hosted runner
 
