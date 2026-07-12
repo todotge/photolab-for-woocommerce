@@ -4,11 +4,23 @@ namespace Photolab;
 
 use PHPUnit\Framework\TestCase;
 
+$GLOBALS['_photolab_current_user_can_override'] = null;
+
+if ( ! function_exists( __NAMESPACE__ . '\current_user_can' ) ) {
+	function current_user_can( ...$args ) {
+		if ( null !== $GLOBALS['_photolab_current_user_can_override'] ) {
+			return $GLOBALS['_photolab_current_user_can_override'];
+		}
+		return \current_user_can( ...$args );
+	}
+}
+
 class Settings_ControllerTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		$GLOBALS['_photolab_test_options'] = array();
+		$GLOBALS['_photolab_test_options']              = array();
+		$GLOBALS['_photolab_current_user_can_override'] = null;
 	}
 
 	protected function tearDown(): void {
@@ -69,6 +81,20 @@ class Settings_ControllerTest extends TestCase {
 	}
 
 	public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+		$GLOBALS['_photolab_current_user_can_override'] = false;
+
+		$controller = new Settings_Controller();
+		$request    = new \WP_REST_Request();
+		$result     = $controller->admin_permissions_check( $request );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+	}
+
+	public function test_admin_permissions_check_returns_true_for_admin(): void {
+		$controller = new Settings_Controller();
+		$request    = new \WP_REST_Request();
+		$result     = $controller->admin_permissions_check( $request );
+
+		$this->assertTrue( $result );
 	}
 }

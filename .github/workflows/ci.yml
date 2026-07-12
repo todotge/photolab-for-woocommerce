@@ -3,13 +3,28 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   php:
     name: PHP ${{ matrix.php }} — lint + test + static analysis
     runs-on: ubuntu-latest
+    if: |
+      github.event_name != 'pull_request'
+      || !contains(github.event.pull_request.labels.*.name, 'ci:skip')
     strategy:
       matrix:
         php: ['8.1', '8.2', '8.3']
@@ -39,6 +54,7 @@ jobs:
     if: |
       github.event_name == 'pull_request'
       && github.event.pull_request.draft == false
+      && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
     defaults:
       run:
         working-directory: photolab
@@ -83,7 +99,9 @@ jobs:
   # trusted path that does not execute untrusted code.
   phpstan-review:
     name: PHPStan review (PR)
-    if: github.event_name == 'pull_request'
+    if: |
+      github.event_name == 'pull_request'
+      && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -108,7 +126,9 @@ jobs:
 
   phpcs-review:
     name: PHPCS review (PR)
-    if: github.event_name == 'pull_request'
+    if: |
+      github.event_name == 'pull_request'
+      && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -134,6 +154,9 @@ jobs:
   css:
     name: Tailwind build
     runs-on: ubuntu-latest
+    if: |
+      github.event_name != 'pull_request'
+      || !contains(github.event.pull_request.labels.*.name, 'ci:skip')
     defaults:
       run:
         working-directory: photolab

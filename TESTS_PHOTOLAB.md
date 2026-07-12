@@ -117,6 +117,22 @@ Sends `WP_REST_Request` to each endpoint, asserts response structure and status 
 
 **Coverage guard.** Asserts every public method across all 16 production classes has at least one test method whose name contains the method name. Fails on PR if a new method was added without a test.
 
+**Mechanism:** The guard validates method name existence via regex — it scans test files for `function test_*<method_name>*` patterns. It does **not** verify runtime execution or coverage. This means a `markTestSkipped()` inside a correctly-named test method passes the guard while providing zero actual coverage.
+
+**Method categories and testability:**
+
+| Category | Testable in unit? | Reason |
+|---|---|---|
+| `admin_permissions_check` | Yes | Use `$GLOBALS['_photolab_current_user_can_override']` pattern (see `Upload_ControllerTest`) |
+| `register_routes` | No | Requires real WP REST server (`register_rest_route` is a stub) — test in integration |
+| `render_page`, `render`, notice methods | Partially | HTML output testable for structure, but WP filters may need integration |
+| `process_batch`, `apply` | Yes | With real GD/ImageMagick + file fixtures |
+| `get_items`, `start`, `chunk`, `status`, `complete` | Yes | With mock `$wpdb` and REST request stubs |
+
+**Rule:** Methods that are genuinely unit-untestable should keep `markTestSkipped('Requires real WordPress REST server (run via integration test).')`. Methods testable via the existing override patterns (`current_user_can`, `wpdb` mocks, option store globals) must have real assertions — a skipped test is a coverage gap.
+
+**Future:** A guard enhancement will detect `markTestSkipped` tests and flag them separately from missing tests.
+
 ```php
 // Expected methods per class (example):
 'State_Machine' => ['transition_album', 'transition_photo', 'is_valid_transition', 'get_album', 'get_photo'],

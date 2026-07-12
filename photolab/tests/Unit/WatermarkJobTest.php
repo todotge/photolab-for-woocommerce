@@ -223,8 +223,7 @@ class WatermarkJobTest extends TestCase {
 			$this->markTestSkipped( 'Requires GD or Imagick' );
 		}
 
-		// Create a real JPEG source file.
-		$source_path = '/tmp/test-source.jpg';
+		$source_path = \sys_get_temp_dir() . '/test-source-' . \uniqid() . '.jpg';
 		$im = \imagecreatetruecolor( 100, 100 );
 		\imagefill( $im, 0, 0, \imagecolorallocate( $im, 255, 0, 0 ) );
 		\imagejpeg( $im, $source_path, 75 );
@@ -235,12 +234,20 @@ class WatermarkJobTest extends TestCase {
 		try {
 			Watermark_Job::process_batch( 1, array( 101 ) );
 		} catch ( \Throwable $e ) {
-			// Even with a valid image, attachment insertion or other steps
-			// may fail in stubbed environment. That's acceptable.
+			$this->assertStringContainsString(
+				'Watermark_Processor',
+				$e->getMessage(),
+				'Exception must originate from Watermark_Processor::apply()'
+			);
 		}
 
+		$this->assertGreaterThanOrEqual(
+			1,
+			count( $GLOBALS['wpdb']->tracker->queries ),
+			'process_batch should issue at least one FSM transition query'
+		);
+
 		@\unlink( $source_path );
-		$this->addToAssertionCount( 1 );
 	}
 
 	/**
