@@ -176,15 +176,16 @@ class WatermarkJobTest extends TestCase {
 			$this->markTestSkipped( 'Requires GD or Imagick' );
 		}
 
+		$basedir     = \sys_get_temp_dir();
 		$file_name   = 'test-source-' . uniqid() . '.jpg';
-		$source_path = \sys_get_temp_dir() . '/' . $file_name;
+		$source_path = $basedir . '/' . $file_name;
 		$im = \imagecreatetruecolor( 1, 1 );
 		\imagefill( $im, 0, 0, \imagecolorallocate( $im, 255, 0, 0 ) );
 		\imagejpeg( $im, $source_path );
 		\imagedestroy( $im );
 
-		// Match what url_to_path() resolves: wp_upload_dir basedir + relative.
-		// bootstrap stub: basedir=/tmp, baseurl=http://example.com/wp-content/uploads
+		// Photolab\wp_upload_dir (from Watermark_ControllerTest) reads this global.
+		$GLOBALS['_photolab_upload_dir_basedir'] = $basedir;
 		$source_url = 'http://example.com/wp-content/uploads/' . $file_name;
 		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch( $source_url );
 
