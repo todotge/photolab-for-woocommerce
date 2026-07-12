@@ -629,7 +629,7 @@ All REST routes share the same permission callback: `admin_permissions_check()` 
 
 | Category | What's Stubbed |
 |---|---|
-| **WordPress constants** | `ABSPATH`, `PHOTOLAB_*`, `KB_IN_BYTES`, `KB_IN_BYTES`, `MB_IN_BYTES`, `GB_IN_BYTES`, `MINUTE_IN_SECONDS`, `HOUR_IN_SECONDS`, `DAY_IN_SECONDS`, `WEEK_IN_SECONDS`, `OBJECT`, `OBJECT_K`, `ARRAY_A`, `ARRAY_N` |
+| **WordPress constants** | `ABSPATH`, `PHOTOLAB_*`, `KB_IN_BYTES`, `MB_IN_BYTES`, `GB_IN_BYTES`, `MINUTE_IN_SECONDS`, `HOUR_IN_SECONDS`, `DAY_IN_SECONDS`, `WEEK_IN_SECONDS`, `OBJECT`, `OBJECT_K`, `ARRAY_A`, `ARRAY_N` |
 | **$wpdb mock** | `prepare()`, `update()`, `get_row()`, `get_var()`, `get_results()`, `insert()`, `delete()`, `query()` — all no-op stubs |
 | **WP core functions** | `apply_filters`, `add_action`, `add_filter`, `do_action`, `__`, `_e`, `_n`, `trailingslashit`, `untrailingslashit`, `get_option`, `update_option`, `delete_option`, `set_transient`, `get_transient`, `delete_transient`, `wp_upload_dir`, `wp_mkdir_p`, `get_bloginfo`, `sanitize_file_name`, `wp_basename`, `wp_unique_filename`, `wp_check_filetype`, `wp_insert_attachment`, `wp_delete_attachment`, `wp_delete_post`, `wp_insert_post`, `wp_update_post`, `get_post`, `set_post_thumbnail`, `get_attached_file`, `wp_get_image_editor`, `wp_generate_attachment_metadata`, `wp_update_attachment_metadata`, `current_time`, `wp_insert_term`, `wp_delete_term`, `term_exists`, `wp_set_object_terms`, `wp_get_post_terms`, `has_term`, `wp_mail`, `wp_image_editor_supports`, `wp_max_upload_size`, `rest_url`, `get_current_user_id`, `current_user_can`, `check_ajax_referer`, `wp_create_nonce`, `admin_url`, `wp_hash`, `wp_check_filetype_and_ext`, `wp_handle_upload`, `get_current_screen`, `get_admin_page_parent`, `register_setting`, `settings_fields`, `do_settings_sections`, `esc_js`, `esc_html`, `esc_html__`, `esc_html_e`, `esc_url`, `esc_attr`, `sanitize_text_field`, `sanitize_key`, `plugin_dir_path`, `plugin_dir_url`, `plugin_basename`, `register_activation_hook`, `register_deactivation_hook`, `deactivate_plugins`, `is_plugin_active`, `flush_rewrite_rules`, `wp_remote_get`, `wp_remote_post`, `wp_remote_retrieve_body`, `is_wp_error`, `wp_die`, `add_menu_page`, `wp_enqueue_style`, `wp_enqueue_script`, `wp_localize_script`, `wp_using_ext_object_cache`, `wp_cache_add`, `wp_cache_delete`, `wp_convert_hr_to_bytes`, `size_format`, `remove_all_filters`, `_doing_it_wrong` |
 | **WP REST classes** | `WP_REST_Request`, `WP_REST_Response`, `WP_REST_Controller`, `WP_Error`, `register_rest_route`, `rest_ensure_response`, `rest_do_request` |
@@ -693,10 +693,8 @@ composer run phpstan    # Static analysis level 6
 
 | Job | Runner | Triggers | What it does |
 |---|---|---|---|
-| `php` (matrix: 8.1, 8.2, 8.3) | `ubuntu-latest` | push to main, PR | composer install → phpcs → phpstan → unit tests |
+| `php` (matrix: 8.1, 8.2, 8.3) | `ubuntu-latest` | push to main, PR | composer install → phpcs → phpstan → unit tests → reviewdog (PHP 8.2 only) |
 | `integration` | `self-hosted` | PR only (non-draft) | install deps → setup DB → install WP test suite → patch abstract-testcase → run integration suite → publish JUnit results |
-| `phpstan-review` | `ubuntu-latest` | PR only | Run PHPStan → pipe to reviewdog for inline PR comments |
-| `phpcs-review` | `ubuntu-latest` | PR only | Run PHPCS → pipe to reviewdog for inline PR comments |
 | `css` | `ubuntu-latest` | push to main, PR | npm ci → build Tailwind → verify output non-empty |
 
 ### 12.2 Integration Test Environment (self-hosted)
