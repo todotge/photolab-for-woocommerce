@@ -778,6 +778,22 @@ if ( ! class_exists( 'WP_REST_Controller' ) ) {
 	}
 }
 
+// REST API stubs needed by controller tests.
+if ( ! function_exists( 'rest_url' ) ) {
+	function rest_url( $path = '/' ) { return 'http://example.com/wp-json/' . ltrim( $path, '/' ); }
+}
+if ( ! function_exists( 'register_rest_route' ) ) {
+	function register_rest_route( $ns, $route, $args = array() ) { return true; }
+}
+if ( ! function_exists( 'rest_ensure_response' ) ) {
+	function rest_ensure_response( $response ) { return $response; }
+}
+if ( ! function_exists( 'rest_do_request' ) ) {
+	function rest_do_request( $request ) {
+		return new WP_REST_Response( array( 'success' => true ), 200 );
+	}
+}
+
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-state-machine.php';
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-lock.php';
 require_once PHOTOLAB_PLUGIN_DIR . 'includes/class-logger.php';
