@@ -97,11 +97,14 @@ class WatermarkJobTest extends TestCase {
 	 * Helper: create a wpdb replacement that returns album and photo rows for
 	 * process_batch tests, and records every query() call for later inspection.
 	 */
-	private function make_wpdb_for_batch(): object {
+	// ponytail: optional arg keeps existing callers working.
+	private function make_wpdb_for_batch( string $source_url = '' ): object {
 		$tracker = new \stdClass();
 		$tracker->queries = array();
 
-		$source_url = 'http://example.com/wp-content/uploads/test-source.jpg';
+		if ( '' === $source_url ) {
+			$source_url = 'http://example.com/wp-content/uploads/test-source.jpg';
+		}
 
 		$wpdb = new class( $tracker, $source_url ) {
 			public $last_error = '';
@@ -173,13 +176,17 @@ class WatermarkJobTest extends TestCase {
 			$this->markTestSkipped( 'Requires GD or Imagick' );
 		}
 
-		$source_path = '/tmp/test-source-' . uniqid() . '.jpg';
+		$file_name   = 'test-source-' . uniqid() . '.jpg';
+		$source_path = \sys_get_temp_dir() . '/' . $file_name;
 		$im = \imagecreatetruecolor( 1, 1 );
 		\imagefill( $im, 0, 0, \imagecolorallocate( $im, 255, 0, 0 ) );
 		\imagejpeg( $im, $source_path );
 		\imagedestroy( $im );
 
-		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch();
+		// Match what url_to_path() resolves: wp_upload_dir basedir + relative.
+		// bootstrap stub: basedir=/tmp, baseurl=http://example.com/wp-content/uploads
+		$source_url = 'http://example.com/wp-content/uploads/' . $file_name;
+		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch( $source_url );
 
 		try {
 			Watermark_Job::process_batch( 1, array( 101 ) );

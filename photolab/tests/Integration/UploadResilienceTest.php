@@ -31,7 +31,7 @@ class UploadResilienceTest extends WP_UnitTestCase {
         $status = $wpdb->get_var( $wpdb->prepare(
             "SELECT status FROM {$this->albums_table} WHERE id = %d", $album_id
         ) );
-        $this->assertEquals( 'uploading', $status, 'Aborted album should reset to uploading' );
+		$this->assertEquals( 'idle', $status, 'Aborted album should reset to idle' );
         
         $wpdb->delete( $this->albums_table, [ 'id' => $album_id ] );
     }

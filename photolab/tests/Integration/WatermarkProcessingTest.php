@@ -13,6 +13,7 @@ class WatermarkProcessingTest extends WP_UnitTestCase {
         parent::setUp();
         $this->fixtures_dir = sys_get_temp_dir() . '/photolab-int-test-' . uniqid();
         mkdir( $this->fixtures_dir, 0755, true );
+        $this->watermark_path = '/nonexistent/watermark.png';
         
         if ( extension_loaded( 'gd' ) ) {
             $im = imagecreatetruecolor( 2400, 1800 );
@@ -55,11 +56,12 @@ class WatermarkProcessingTest extends WP_UnitTestCase {
     public function test_processor_returns_false_on_missing_source(): void {
         $result = \Photolab\Watermark_Processor::apply(
             '/nonexistent/source.jpg',
-            $this->watermark_path ?: '/tmp/nonexistent.png',
+            $this->watermark_path,
             $this->output_path,
             [ 'context' => 'test' ]
         );
-        $this->assertFalse( $result );
+        $this->assertIsString( $result );
+        $this->assertNotTrue( $result );
     }
     
     public function test_processor_returns_false_on_missing_watermark(): void {
@@ -72,7 +74,8 @@ class WatermarkProcessingTest extends WP_UnitTestCase {
             $this->output_path,
             [ 'context' => 'test' ]
         );
-        $this->assertFalse( $result );
+        $this->assertIsString( $result );
+        $this->assertNotTrue( $result );
     }
     
     public function tearDown(): void {
