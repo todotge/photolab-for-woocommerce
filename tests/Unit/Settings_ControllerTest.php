@@ -64,12 +64,11 @@ class Settings_ControllerTest extends TestCase {
 	}
 
 
-    public function test_register_routes_does_not_throw(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
+	public function test_register_routes_does_not_throw(): void {
+		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+	}
 
-    public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
-
+	public function test_admin_permissions_check_returns_error_for_non_admin(): void {
+		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+	}
 }

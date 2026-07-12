@@ -169,23 +169,21 @@ class WatermarkJobTest extends TestCase {
 	 * and throw the caught exception after exhausting retries.
 	 */
 	public function test_process_batch_with_photos_calls_processor(): void {
-		$source_path = '/tmp/test-source-' . uniqid() . '.jpg';
-		// Create a valid 1x1 JPEG so GD/Imagick can open it.
-		$im = imagecreatetruecolor( 1, 1 );
-		imagefill( $im, 0, 0, imagecolorallocate( $im, 255, 0, 0 ) );
-		imagejpeg( $im, $source_path );
-		imagedestroy( $im );
+		if ( ! \extension_loaded( 'gd' ) && ! \extension_loaded( 'imagick' ) ) {
+			$this->markTestSkipped( 'Requires GD or Imagick' );
+		}
 
-		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch();
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		\file_put_contents( $source_path, '' );
+		$source_path = '/tmp/test-source-' . uniqid() . '.jpg';
+		$im = \imagecreatetruecolor( 1, 1 );
+		\imagefill( $im, 0, 0, \imagecolorallocate( $im, 255, 0, 0 ) );
+		\imagejpeg( $im, $source_path );
+		\imagedestroy( $im );
 
 		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch();
 
 		try {
 			Watermark_Job::process_batch( 1, array( 101 ) );
 		} catch ( \Throwable $e ) {
-			// Expected: Watermark_Processor fails on empty file, rethrows.
 			$this->assertStringContainsString(
 				'Watermark_Processor',
 				$e->getMessage(),
