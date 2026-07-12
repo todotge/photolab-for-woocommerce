@@ -143,6 +143,9 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	 * When GD is the only engine, notice must warn about it.
 	 */
 	public function test_notice_image_engine_shows_warning_when_gd(): void {
+		if ( \extension_loaded( 'imagick' ) ) {
+			$this->markTestSkipped( 'Imagick available — GD-only warning path is unreachable.' );
+		}
 		global $pagenow;
 		$pagenow = 'plugins.php';
 		update_option( 'photolab_image_engine', 'gd' );
