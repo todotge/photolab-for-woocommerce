@@ -5,6 +5,7 @@ photolab/graphify-out
 /graphify-out
 .opencode/
 GITHUB_OPTIMIZATION.md
+photolab/.phpunit.cache/
 
 /tests/
 vendor/

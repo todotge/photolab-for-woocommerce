@@ -121,4 +121,114 @@ class StateMachineTest extends TestCase {
 	public function test_unknown_source_state(): void {
 		$this->assertFalse( State_Machine::is_valid_transition( 'album', 'nonexistent', 'idle' ) );
 	}
+
+	/**
+	 * CAS album transition succeeds when query returns 1.
+	 */
+	public function test_transition_album_cas_success(): void {
+		$orig = $GLOBALS['wpdb'];
+		$GLOBALS['wpdb'] = $this->mock_wpdb( 1 );
+
+		$fsm = new State_Machine();
+		$this->assertTrue( $fsm->transition_album( 1, State_Machine::ALBUM_IDLE, State_Machine::ALBUM_UPLOADING ) );
+
+		$GLOBALS['wpdb'] = $orig;
+	}
+
+	/**
+	 * CAS album transition fails when query returns 0.
+	 */
+	public function test_transition_album_cas_miss(): void {
+		$orig = $GLOBALS['wpdb'];
+		$GLOBALS['wpdb'] = $this->mock_wpdb( 0 );
+
+		$fsm = new State_Machine();
+		$this->assertFalse( $fsm->transition_album( 1, State_Machine::ALBUM_IDLE, State_Machine::ALBUM_UPLOADING ) );
+
+		$GLOBALS['wpdb'] = $orig;
+	}
+
+	/**
+	 * CAS photo transition succeeds when query returns 1.
+	 */
+	public function test_transition_photo_cas_success(): void {
+		$orig = $GLOBALS['wpdb'];
+		$GLOBALS['wpdb'] = $this->mock_wpdb( 1 );
+
+		$fsm = new State_Machine();
+		$this->assertTrue( $fsm->transition_photo( 1, State_Machine::PHOTO_UPLOADED, State_Machine::PHOTO_WATERMARKING ) );
+
+		$GLOBALS['wpdb'] = $orig;
+	}
+
+	/**
+	 * CAS photo transition fails when query returns 0.
+	 */
+	public function test_transition_photo_cas_miss(): void {
+		$orig = $GLOBALS['wpdb'];
+		$GLOBALS['wpdb'] = $this->mock_wpdb( 0 );
+
+		$fsm = new State_Machine();
+		$this->assertFalse( $fsm->transition_photo( 1, State_Machine::PHOTO_UPLOADED, State_Machine::PHOTO_WATERMARKING ) );
+
+		$GLOBALS['wpdb'] = $orig;
+	}
+
+	/**
+	 * get_album returns null when the row is not found.
+	 */
+	public function test_get_album_returns_null_when_not_found(): void {
+		$fsm = new State_Machine();
+		$this->assertNull( $fsm->get_album( 999 ) );
+	}
+
+	/**
+	 * get_photo returns null when the row is not found.
+	 */
+	public function test_get_photo_returns_null_when_not_found(): void {
+		$fsm = new State_Machine();
+		$this->assertNull( $fsm->get_photo( 999 ) );
+	}
+
+	/**
+	 * is_valid_transition rejects invalid album transitions not in the graph.
+	 */
+	public function test_is_valid_transition_album_rejects_invalid(): void {
+		$this->assertFalse( State_Machine::is_valid_transition( 'album', State_Machine::ALBUM_ABORTED, State_Machine::ALBUM_UPLOADING ) );
+		$this->assertFalse( State_Machine::is_valid_transition( 'album', State_Machine::ALBUM_ABORTED, State_Machine::ALBUM_WATERMARKING ) );
+		$this->assertFalse( State_Machine::is_valid_transition( 'album', State_Machine::ALBUM_DELETING, State_Machine::ALBUM_WATERMARKING ) );
+	}
+
+	/**
+	 * is_valid_transition rejects invalid photo transitions not in the graph.
+	 */
+	public function test_is_valid_transition_photo_rejects_invalid(): void {
+		$this->assertFalse( State_Machine::is_valid_transition( 'photo', State_Machine::PHOTO_DELETED, State_Machine::PHOTO_UPLOADED ) );
+		$this->assertFalse( State_Machine::is_valid_transition( 'photo', State_Machine::PHOTO_DELETED, State_Machine::PHOTO_WATERMARKED ) );
+		$this->assertFalse( State_Machine::is_valid_transition( 'photo', State_Machine::PHOTO_WATERMARKED, State_Machine::PHOTO_WATERMARKING ) );
+	}
+
+	/**
+	 * Create a minimal wpdb mock with a configurable query return value.
+	 */
+	private function mock_wpdb( int $query_return ): object {
+		return new class( $query_return ) {
+			public string $last_error = '';
+			public string $prefix     = 'wp_';
+
+			public function __construct( private int $qr ) {}
+
+			public function prepare( string $query, mixed ...$args ): string {
+				return $query;
+			}
+
+			public function query( string $query ): int {
+				return $this->qr;
+			}
+
+			public function get_row( string $query, string $output = OBJECT ) {
+				return null;
+			}
+		};
+	}
 }
