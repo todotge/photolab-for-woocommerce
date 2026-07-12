@@ -186,7 +186,8 @@ class Watermark_ControllerTest extends TestCase {
 
 	public function test_update_position_persists(): void {
 		$controller = new Watermark_Controller();
-		$request    = new \WP_REST_Request( 'POST', array( 'position' => 'fullwidth' ) );
+		$request    = new \WP_REST_Request();
+		$request->set_param( 'position', 'fullwidth' );
 		$result     = $controller->update_position( $request );
 
 		$this->assertInstanceOf( \WP_REST_Response::class, $result );
@@ -197,12 +198,11 @@ class Watermark_ControllerTest extends TestCase {
 	}
 
 
-    public function test_register_routes_does_not_throw(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
+	public function test_register_routes_does_not_throw(): void {
+		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+	}
 
-    public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
-
+	public function test_admin_permissions_check_returns_error_for_non_admin(): void {
+		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+	}
 }

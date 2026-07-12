@@ -196,7 +196,8 @@ class Album_ControllerTest extends TestCase {
 		$this->assertCount( 0, $GLOBALS['_photolab_deleted_attachments'] );
 
 		$controller = new Album_Controller();
-		$request    = new \WP_REST_Request( 'DELETE', array( 'id' => 500 ) );
+		$request    = new \WP_REST_Request();
+		$request->set_param( 'id', 500 );
 
 		$result = $controller->delete_item( $request );
 		$GLOBALS['wpdb'] = $orig;
@@ -221,7 +222,8 @@ class Album_ControllerTest extends TestCase {
 		};
 
 		$controller = new Album_Controller();
-		$request    = new \WP_REST_Request( 'DELETE', array( 'id' => 9999 ) );
+		$request    = new \WP_REST_Request();
+		$request->set_param( 'id', 9999 );
 
 		$result = $controller->delete_item( $request );
 		$GLOBALS['wpdb'] = $orig;
@@ -258,7 +260,8 @@ class Album_ControllerTest extends TestCase {
 		};
 
 		$controller = new Album_Controller();
-		$request    = new \WP_REST_Request( 'POST', array( 'id' => 500 ) );
+		$request    = new \WP_REST_Request();
+		$request->set_param( 'id', 500 );
 
 		$result = $controller->reset_item( $request );
 		$GLOBALS['wpdb'] = $orig;
@@ -293,7 +296,8 @@ class Album_ControllerTest extends TestCase {
 		};
 
 		$controller = new Album_Controller();
-		$request    = new \WP_REST_Request( 'POST', array( 'id' => 500 ) );
+		$request    = new \WP_REST_Request();
+		$request->set_param( 'id', 500 );
 
 		$result = $controller->reset_item( $request );
 		$GLOBALS['wpdb'] = $orig;
@@ -338,12 +342,11 @@ class Album_ControllerTest extends TestCase {
 	}
 
 
-    public function test_register_routes_does_not_throw(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
+	public function test_register_routes_does_not_throw(): void {
+		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+	}
 
-    public function test_admin_permissions_check_returns_error_for_non_admin(): void {
-        $this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
-    }
-
+	public function test_admin_permissions_check_returns_error_for_non_admin(): void {
+		$this->markTestSkipped( 'Requires real WordPress REST server (run via integration test).' );
+	}
 }
