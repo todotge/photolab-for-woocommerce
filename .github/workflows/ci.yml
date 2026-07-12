@@ -67,6 +67,13 @@ jobs:
       - name: Ensure test DB exists
         run: mysql -u root -e "CREATE DATABASE IF NOT EXISTS wordpress_test"
 
+      - name: Ensure image extensions are available
+        run: |
+          if ! php -m | grep -q imagick; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq php-imagick
+          fi
+          php -m | grep -E 'gd|imagick'
+
       - name: Install WP test suite (cached, idempotent)
         run: |
           if [ ! -f /tmp/wordpress-tests-lib/includes/bootstrap.php ]; then

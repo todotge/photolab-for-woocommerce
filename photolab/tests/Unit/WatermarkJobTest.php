@@ -199,6 +199,12 @@ class WatermarkJobTest extends TestCase {
 			);
 		}
 
+		$this->assertGreaterThanOrEqual(
+			1,
+			count( $GLOBALS['wpdb']->tracker->queries ),
+			'process_batch should issue at least one FSM transition query'
+		);
+
 		@\unlink( $source_path );
 	}
 
@@ -223,13 +229,17 @@ class WatermarkJobTest extends TestCase {
 			$this->markTestSkipped( 'Requires GD or Imagick' );
 		}
 
-		$source_path = \sys_get_temp_dir() . '/test-source-' . \uniqid() . '.jpg';
+		$basedir     = \sys_get_temp_dir();
+		$file_name   = 'test-source-' . \uniqid() . '.jpg';
+		$source_path = $basedir . '/' . $file_name;
 		$im = \imagecreatetruecolor( 100, 100 );
 		\imagefill( $im, 0, 0, \imagecolorallocate( $im, 255, 0, 0 ) );
 		\imagejpeg( $im, $source_path, 75 );
 		\imagedestroy( $im );
 
-		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch();
+		$GLOBALS['_photolab_upload_dir_basedir'] = $basedir;
+		$source_url = 'http://example.com/wp-content/uploads/' . $file_name;
+		$GLOBALS['wpdb'] = $this->make_wpdb_for_batch( $source_url );
 
 		try {
 			Watermark_Job::process_batch( 1, array( 101 ) );

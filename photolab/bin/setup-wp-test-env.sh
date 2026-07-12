@@ -5,6 +5,17 @@ set -e
 
 echo "=== Setting up Photolab integration test environment ==="
 
+# Ensure image processing extensions are available
+echo "Checking image extensions..."
+for ext in gd imagick; do
+    if php -m 2>/dev/null | grep -q "^$ext\$"; then
+        echo "  $ext: OK"
+    else
+        echo "  $ext: MISSING — installing..."
+        sudo apt-get update -qq && sudo apt-get install -y -qq "php-${ext}" || echo "  Warning: could not install php-${ext}"
+    fi
+done
+
 # Ensure MySQL test database exists
 echo "Creating test database..."
 mysql -u root -e "CREATE DATABASE IF NOT EXISTS wordpress_test" 2>/dev/null || {
