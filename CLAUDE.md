@@ -102,6 +102,16 @@ gh api repos/todotge/Photolab/issues/<PR> -X PUT -f labels='["size/M","type/feat
 ## Tooling
 
 ```bash
+# Test
+cd photolab && composer run test                    # tutti i test
+cd photolab && composer run test -- --testsuite unit  # solo unit (no WP)
+cd photolab && composer run test -- --testsuite integration  # integration (WP+WC+DB)
+cd photolab && vendor/bin/phpunit --filter test_cas_update_fails  # singolo metodo
+
+# CI gates (local)
+cd photolab && composer run phpcs                   # WordPress coding standards
+cd photolab && composer run phpstan                 # Static analysis level 6
+
 # Graphify v0.9.7 (analisi codebase)
 graphify query "<domanda>"
 graphify path "<A>" "<B>"
@@ -116,13 +126,19 @@ graphify-temporal query "<search>"
 graphify-temporal impact "A" "B"
 
 # Plugin
-cd photolab && composer run test
 cd photolab && npm run build:css
 ```
 
 ## Documentazione principale
 
-Leggi `photolab/ARCHITECTURE.md`, `photolab/FLOWS.md`, `photolab/INSTRUCTIONS.md` prima di modificare codice.
+| File | Contenuto |
+|------|-----------|
+| `photolab/ARCHITECTURE.md` | Architettura completa, classi, DB, REST, sicurezza |
+| `photolab/FLOWS.md` | Diagrammi di flusso (upload, watermark, recovery, cleanup, delete, expiration) |
+| `photolab/INSTRUCTIONS.md` | Setup, configurazione, troubleshooting |
+| `CODEBASE_MAP.md` | Inventario completo: costanti, hook, REST, DB, query SQL, classi, metodi, opzioni WP |
+| `TESTS_PHOTOLAB.md` | Guida completa test: unit (19 file), integration (11 file), bootstrap, CI/CD |
+| `/media/luke/TODOT/actions-runner/README.md` | Documentazione self-hosted runner per integration test |
 
 ## graphify-temporal
 

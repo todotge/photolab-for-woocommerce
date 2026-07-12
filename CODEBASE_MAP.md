@@ -584,11 +584,165 @@ All REST routes share the same permission callback: `admin_permissions_check()` 
 | `includes/rest/class-settings-controller.php` | 139 | Settings_Controller | 3 instance |
 | `templates/admin-page.php` | 296 | (template) | -- |
 | `tests/bootstrap.php` | 220 | (stubs + constants) | -- |
-| `tests/Unit/StateMachineTest.php` | 124 | StateMachineTest | 6 test methods |
-| `tests/Unit/WatermarkJobTest.php` | 80 | WatermarkJobTest | 3 test methods |
-| `tests/Unit/CleanupSchedulerTest.php` | 49 | CleanupSchedulerTest | 3 test methods |
+**Totals:** 16 custom classes, 1 template, 1 main plugin file (4 functions).
 
-**Totals:** 16 custom classes, 1 template, 1 main plugin file (4 functions), 4 test/tool files, 3 test classes (12 test methods).
+---
+
+## 11. Test Suite Inventory
+
+### 11.1 Test Configuration
+
+| File | Purpose |
+|---|---|
+| `phpunit.xml.dist` | PHPUnit config: 2 suites (unit + integration), bootstrap per suite, cache in `.phpunit.cache/` |
+| `tests/bootstrap.php` | Unit test bootstrap: loads all source files, defines WP/WC stubs (no real WP) |
+| `tests/bootstrap-integration.php` | Integration bootstrap: loads WP+WC from `/tmp`, installs DB schema |
+| `.env.testing` | Integration env vars: `WP_TESTS_DIR`, `WP_CORE_DIR`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_HOST`, `WC_DIR`, `WP_TABLE_PREFIX` |
+| `phpstan.neon` | Level 6, scan path `includes/` + `templates/` + `photolab.php`, stubs from vendor |
+| `bin/patches/abstract-testcase-patched.php` | Patched `WP_UnitTestCase_Base` (1889 lines) for PHPUnit 10 compatibility |
+
+### 11.2 Unit Tests (19 test files, ~130 tests)
+
+| Test File | Class Tested | Key Tests |
+|---|---|---|
+| `tests/Unit/ActivatorTest.php` | `Activator` | activate, deactivate, show_activation_errors |
+| `tests/Unit/AdminNoticesTest.php` | `Admin_Notices` | add, remove, clear_all, render, handle_dismiss |
+| `tests/Unit/AdminTest.php` | `Admin` | init, register_menu, enqueue_assets, render_page, notices |
+| `tests/Unit/Album_ControllerTest.php` | `Album_Controller` | register_routes, permissions, get_items, delete_item, reset_item |
+| `tests/Unit/ArchitectureTest.php` | All classes | Coverage guard: asserts every public method has >= 1 test |
+| `tests/Unit/CleanupSchedulerTest.php` | `Cleanup_Scheduler` | init, cleanup_expired_photos, run_daily_cleanup, unschedule, retrigger, schedule_next, ensure_first_action (added +7 tests) |
+| `tests/Unit/Download_GuardTest.php` | `Download_Guard` | init, filter_download_path |
+| `tests/Unit/Heartbeat_ControllerTest.php` | `Heartbeat_Controller` | register_routes, permissions, handle_heartbeat |
+| `tests/Unit/LockTest.php` | `Lock` | acquire, release, is_available |
+| `tests/Unit/LoggerTest.php` | `Logger` | log levels, error, set_context, clear_context, cleanup_old_logs |
+| `tests/Unit/MainPluginTest.php` | Functions in `photolab.php` | plugins_loaded, register_rest_routes, log_security_audit, notice_wc_missing |
+| `tests/Unit/Photo_ControllerTest.php` | `Photo_Controller` | register_routes, permissions, get_watermark_status |
+| `tests/Unit/Recovery_SchedulerTest.php` | `Recovery_Scheduler` | init, scan_and_recover, ensure_first_action, unschedule |
+| `tests/Unit/Settings_ControllerTest.php` | `Settings_Controller` | register_routes, permissions, get_settings |
+| `tests/Unit/StateMachineTest.php` | `State_Machine` | transition_album, transition_photo, is_valid_transition, get_album, get_photo (added +8: CAS, null check, invalid transitions) |
+| `tests/Unit/Upload_ControllerTest.php` | `Upload_Controller` | register_routes, permissions, start, chunk, status, complete |
+| `tests/Unit/WatermarkProcessorTest.php` | `Watermark_Processor` | apply |
+| `tests/Unit/Watermark_ControllerTest.php` | `Watermark_Controller` | register_routes, permissions, upload, update_position, delete |
+| `tests/Unit/WatermarkJobTest.php` | `Watermark_Job` | process_batch, generate_thumbnail_meta (added +8: batch, retry, thumbnail, finalise) |
+
+### 11.3 Unit Test Bootstrap Stubs (`tests/bootstrap.php`, 815 lines)
+
+| Category | What's Stubbed |
+|---|---|
+| **WordPress constants** | `ABSPATH`, `PHOTOLAB_*`, `KB_IN_BYTES`, `KB_IN_BYTES`, `MB_IN_BYTES`, `GB_IN_BYTES`, `MINUTE_IN_SECONDS`, `HOUR_IN_SECONDS`, `DAY_IN_SECONDS`, `WEEK_IN_SECONDS`, `OBJECT`, `OBJECT_K`, `ARRAY_A`, `ARRAY_N` |
+| **$wpdb mock** | `prepare()`, `update()`, `get_row()`, `get_var()`, `get_results()`, `insert()`, `delete()`, `query()` — all no-op stubs |
+| **WP core functions** | `apply_filters`, `add_action`, `add_filter`, `do_action`, `__`, `_e`, `_n`, `trailingslashit`, `untrailingslashit`, `get_option`, `update_option`, `delete_option`, `set_transient`, `get_transient`, `delete_transient`, `wp_upload_dir`, `wp_mkdir_p`, `get_bloginfo`, `sanitize_file_name`, `wp_basename`, `wp_unique_filename`, `wp_check_filetype`, `wp_insert_attachment`, `wp_delete_attachment`, `wp_delete_post`, `wp_insert_post`, `wp_update_post`, `get_post`, `set_post_thumbnail`, `get_attached_file`, `wp_get_image_editor`, `wp_generate_attachment_metadata`, `wp_update_attachment_metadata`, `current_time`, `wp_insert_term`, `wp_delete_term`, `term_exists`, `wp_set_object_terms`, `wp_get_post_terms`, `has_term`, `wp_mail`, `wp_image_editor_supports`, `wp_max_upload_size`, `rest_url`, `get_current_user_id`, `current_user_can`, `check_ajax_referer`, `wp_create_nonce`, `admin_url`, `wp_hash`, `wp_check_filetype_and_ext`, `wp_handle_upload`, `get_current_screen`, `get_admin_page_parent`, `register_setting`, `settings_fields`, `do_settings_sections`, `esc_js`, `esc_html`, `esc_html__`, `esc_html_e`, `esc_url`, `esc_attr`, `sanitize_text_field`, `sanitize_key`, `plugin_dir_path`, `plugin_dir_url`, `plugin_basename`, `register_activation_hook`, `register_deactivation_hook`, `deactivate_plugins`, `is_plugin_active`, `flush_rewrite_rules`, `wp_remote_get`, `wp_remote_post`, `wp_remote_retrieve_body`, `is_wp_error`, `wp_die`, `add_menu_page`, `wp_enqueue_style`, `wp_enqueue_script`, `wp_localize_script`, `wp_using_ext_object_cache`, `wp_cache_add`, `wp_cache_delete`, `wp_convert_hr_to_bytes`, `size_format`, `remove_all_filters`, `_doing_it_wrong` |
+| **WP REST classes** | `WP_REST_Request`, `WP_REST_Response`, `WP_REST_Controller`, `WP_Error`, `register_rest_route`, `rest_ensure_response`, `rest_do_request` |
+| **WooCommerce stubs** | `WC_Product_Simple` (set_name, set_virtual, set_downloadable, set_downloads, set_regular_price, set_status, set_category_ids, save, get_id), `wc_get_logger()`, `wc_get_image_size()`, `WC()->queue()` |
+| **Action Scheduler stubs** | `as_schedule_single_action()`, `as_has_scheduled_action()`, `as_unschedule_all_actions()`, `as_next_scheduled_action()` |
+| **Option store** | `$GLOBALS['_photolab_test_options']` array — get_option/update_option/delete_option read/write this |
+
+### 11.4 Integration Tests (11 test files)
+
+| Test File | What It Tests | Requires |
+|---|---|---|
+| `tests/Integration/AdminIntegrationTest.php` | Real WP hooks: menu registration, enqueue, admin notices, permalink check | WP + WC |
+| `tests/Integration/AlbumLifecycleTest.php` | Full flow: upload -> watermark -> idle end-to-end | WP + WC + ImageMagick/GD |
+| `tests/Integration/CleanupExpirationTest.php` | Expired photo cleanup via `Cleanup_Scheduler` | WP + WC + DB |
+| `tests/Integration/DatabaseTest.php` | Schema creation, migrations, index verification | WP + DB |
+| `tests/Integration/DownloadGuardIntegrationTest.php` | `woocommerce_product_file_download_path` filter on real WC | WP + WC |
+| `tests/Integration/RecoveryScanTest.php` | Abort stale albums, release stuck deleting albums | WP + WC + DB |
+| `tests/Integration/RestApiTest.php` | All REST endpoints (`photolab/v1`) against real WP REST | WP + WC |
+| `tests/Integration/StateMachineIntegrationTest.php` | CAS transitions on real DB ($wpdb + MySQL) | WP + DB |
+| `tests/Integration/UploadResilienceTest.php` | Crash recovery, retry, race condition during upload | WP + WC + DB |
+| `tests/Integration/WatermarkProcessingTest.php` | `Watermark_Processor` with real GD library | WP + GD |
+| `tests/Integration/WooCommerceIntegrationTest.php` | WC product creation, categories, downloadable files | WP + WC |
+
+### 11.5 Running Tests
+
+```bash
+cd photolab
+
+# Unit tests (no WP/WC needed)
+composer run test -- --testsuite unit
+# OR: vendor/bin/phpunit --testsuite unit
+
+# Integration tests (needs local MySQL + WP + WC setup)
+composer run test -- --testsuite integration
+# OR: vendor/bin/phpunit --testsuite integration --bootstrap tests/bootstrap-integration.php
+
+# All suites
+composer run test
+
+# All CI checks
+composer run phpcs      # WordPress coding standards
+composer run phpstan    # Static analysis level 6
+```
+
+### 11.6 Test Dependencies (composer.json require-dev)
+
+| Package | Version | Purpose |
+|---|---|---|
+| `phpunit/phpunit` | ^10.5 | Test framework |
+| `yoast/phpunit-polyfills` | ^2.0 | PHPUnit 10 compatibility for WP test suite |
+| `wp-coding-standards/wpcs` | ^3.1 | PHPCS WordPress standards |
+| `phpstan/phpstan` | ^2.2 | Static analysis |
+| `php-stubs/wordpress-stubs` | ^7.0 | WP type stubs for PHPStan |
+| `php-stubs/woocommerce-stubs` | ^3.8 | WC type stubs for PHPStan |
+
+---
+
+## 12. CI/CD Infrastructure
+
+### 12.1 GitHub Actions Workflow (`.github/workflows/ci.yml`)
+
+| Job | Runner | Triggers | What it does |
+|---|---|---|---|
+| `php` (matrix: 8.1, 8.2, 8.3) | `ubuntu-latest` | push to main, PR | composer install → phpcs → phpstan → unit tests |
+| `integration` | `self-hosted` | PR only (non-draft) | install deps → setup DB → install WP test suite → patch abstract-testcase → run integration suite → publish JUnit results |
+| `phpstan-review` | `ubuntu-latest` | PR only | Run PHPStan → pipe to reviewdog for inline PR comments |
+| `phpcs-review` | `ubuntu-latest` | PR only | Run PHPCS → pipe to reviewdog for inline PR comments |
+| `css` | `ubuntu-latest` | push to main, PR | npm ci → build Tailwind → verify output non-empty |
+
+### 12.2 Integration Test Environment (self-hosted)
+
+| Component | Path/Value | Notes |
+|---|---|---|
+| Runner | `/media/luke/TODOT/actions-runner/` | v2.335.1, systemd service |
+| Service | `actions.runner.todotge-Photolab.photolab-runner.service` | auto-starts on boot |
+| Agent name | `photolab-runner` | Registered to `todotge/Photolab` |
+| MySQL | localhost, root, no password | DB: `wordpress_test`, prefix: `wptests_` |
+| WP test suite | `/tmp/wordpress-tests-lib/` | Installed via `bin/install-wp-tests.sh`, trunk |
+| WordPress core | `/tmp/wordpress/` | Latest, for integration boot |
+| WooCommerce | `/tmp/woocommerce/` | Stable release from wordpress.org via svn |
+| PHPUnit polyfills | `vendor/yoast/phpunit-polyfills` | v2.0, patches `WP_UnitTestCase_Base` |
+| PHP | system PHP 8.x | Composer installed globally |
+| Composer | `/usr/local/bin/composer` or `php composer.phar` | CI uses `php composer.phar` |
+
+### 12.3 Helper Scripts
+
+| Script | Purpose |
+|---|---|
+| `bin/install-wp-tests.sh` | Downloads WP core + test suite to `/tmp` (template from wp-cli) |
+| `bin/install-wc-tests.sh` | svn export WooCommerce to `/tmp/woocommerce`, copies test helpers |
+| `bin/install-wp-locale.sh` | One-shot: runs install-wp-tests + install-wc-tests |
+| `bin/setup-runner.sh` | Downloads + configures self-hosted GitHub Actions runner |
+| `bin/patches/abstract-testcase-patched.php` | Patched `WP_UnitTestCase_Base` — adapts PHPUnit 10 (`PHPUnit_Adapter_TestCase`) to WP test suite |
+
+### 12.4 CI Gates (must pass on every push/PR)
+
+1. **PHPCS** (`composer run phpcs`) — WordPress coding standards, `--warning-severity=0`
+2. **PHPStan level 6** (`composer run phpstan`) — static type analysis
+3. **Unit tests** (`composer run test -- --testsuite unit`) — PHP 8.1/8.2/8.3 matrix, pure PHP, no WP
+4. **Integration tests** (self-hosted only, PR) — WP + WC + real DB
+5. **CSS build** — Tailwind `npm run build:css`, output must be non-empty
+6. **reviewdog** — PHPStan + PHPCS violations posted as inline comments on PR
+
+### 12.5 Looper Integration
+
+| Config file | `/home/luke/.looper/config.toml` |
+|---|---|
+| Project | `photolab` (`todotge/Photolab`) |
+| Reviewer CI instructions | PHPCS, PHPStan, PHPUnit checks referenced in review rules |
+| Auto-discovery | Reviewer auto-discovers PRs when `photosync-team` is requested |
+| Fixer | Disabled by default |
+| Planner | Enabled, triggered by `looper:plan` label |
+| Worktree cleanup | Every 24h, max 10, 7-day retention |
 
 Here is the complete compilation of every **actual WooCommerce API call** (not comments or string literals) in the Photolab plugin, organized by your 7 categories.
 

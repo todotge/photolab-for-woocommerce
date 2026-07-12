@@ -19,6 +19,8 @@ Plugin completamente funzionante con inline watermark. Upload → watermark → 
 | ARCHITECTURE.md | Architettura completa, classi, DB, REST, sicurezza |
 | FLOWS.md | Diagrammi di flusso dettagliati (upload, watermark, recovery, cleanup, delete, expiration) |
 | INSTRUCTIONS.md | Setup, configurazione, troubleshooting |
+| CODEBASE_MAP.md | Inventario completo: costanti, hook, REST, DB, query SQL, classi, metodi, opzioni WP |
+| TESTS_PHOTOLAB.md | Guida completa test: unit (19 file), integration (11 file), bootstrap, CI/CD |
 | readme.txt | WP.org plugin readme |
 | AGENTS.md | Questo file — istruzioni per AI agent |
 | CLAUDE.md | Istruzioni per Claude Code |
@@ -46,6 +48,29 @@ Plugin completamente funzionante con inline watermark. Upload → watermark → 
 - Mai introdurre TODO o placeholder
 - Namespace `Photolab`, PHPDoc completo, `$wpdb->prepare()` sempre
 - Tailwind: mai CDN, solo build locale via `npm run build:css`
+
+## Test
+
+```bash
+# Tutti i test
+composer run test
+
+# Solo unit (no WP/WC, ovunque)
+composer run test -- --testsuite unit
+
+# Solo integration (richiede MySQL + WP + WC in /tmp)
+composer run test -- --testsuite integration
+
+# Singolo file / metodo
+vendor/bin/phpunit tests/Unit/StateMachineTest.php
+vendor/bin/phpunit --filter test_cas_update_fails
+
+# CI gates
+composer run phpcs    # WordPress coding standards
+composer run phpstan  # Static analysis level 6
+```
+
+Per dettagli su bootstrap, stub, integration environment e self-hosted runner: `../TESTS_PHOTOLAB.md`.
 
 ## graphify v0.9.7
 
