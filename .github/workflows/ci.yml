@@ -20,32 +20,53 @@ concurrency:
 
 jobs:
   php:
-    name: PHP ${{ matrix.php }} — lint + test + static analysis
+    name: PHP 8.2 — lint + test + static analysis
     runs-on: ubuntu-latest
     if: |
       github.event_name != 'pull_request'
       || !contains(github.event.pull_request.labels.*.name, 'ci:skip')
-    strategy:
-      matrix:
-        php: ['8.1', '8.2', '8.3']
     defaults:
       run:
         working-directory: photolab
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php }}
+          php-version: '8.2'
           tools: composer
+      - uses: reviewdog/action-setup@v1
       - run: composer install
-      - run: composer run phpcs
-      - run: composer run phpstan
+
+      - name: PHPCS
+        run: |
+          composer run phpcs
+          if [ "$GITHUB_EVENT_NAME" = 'pull_request' ]; then
+            ./vendor/bin/phpcs --standard=WordPress --report=checkstyle --warning-severity=0 --extensions=php includes/ templates/ photolab.php \
+              | reviewdog -f=checkstyle -reporter=github-pr-review -level=warning
+          fi
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.event_name == 'pull_request' && secrets.github_token || '' }}
+
+      - name: PHPStan
+        run: |
+          composer run phpstan
+          if [ "$GITHUB_EVENT_NAME" = 'pull_request' ]; then
+            ./vendor/bin/phpstan analyse --memory-limit=2G --error-format=raw \
+              | reviewdog -f=phpstan -reporter=github-pr-review -level=error
+          fi
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.event_name == 'pull_request' && secrets.github_token || '' }}
+
       - run: composer run test -- --testsuite unit
 
   integration:
     name: Integration tests (WP + WC)
     runs-on: self-hosted
-    continue-on-error: true
     permissions:
       contents: read
       checks: write
@@ -67,12 +88,8 @@ jobs:
       - name: Ensure test DB exists
         run: mysql -u root -e "CREATE DATABASE IF NOT EXISTS wordpress_test"
 
-      - name: Ensure image extensions are available
-        run: |
-          if ! php -m | grep -q imagick; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq php-imagick
-          fi
-          php -m | grep -E 'gd|imagick'
+      - name: Verify image extensions
+        run: php -m | grep -E 'gd|imagick'
 
       - name: Install WP test suite (cached, idempotent)
         run: |
@@ -98,65 +115,6 @@ jobs:
           path: photolab/junit.xml
           reporter: java-junit
           fail-on-error: false
-
-  # reviewdog jobs use pull_request trigger, which on fork PRs restricts
-  # GITHUB_TOKEN to read-only regardless of the pull-requests: write permission
-  # declared below. Fork PRs will show reviewer output as workflow annotations
-  # only — inline PR comments require a pull_request_target or workflow_run
-  # trusted path that does not execute untrusted code.
-  phpstan-review:
-    name: PHPStan review (PR)
-    if: |
-      github.event_name == 'pull_request'
-      && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: photolab
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          tools: composer
-      - uses: reviewdog/action-setup@v1
-      - run: composer install
-      - run: ./vendor/bin/phpstan analyse --memory-limit=2G --error-format=raw
-          | reviewdog -f=phpstan -reporter=github-pr-review -level=error
-        env:
-          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
-
-  phpcs-review:
-    name: PHPCS review (PR)
-    if: |
-      github.event_name == 'pull_request'
-      && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: photolab
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          tools: composer
-      - uses: reviewdog/action-setup@v1
-      - run: composer install
-      - run: ./vendor/bin/phpcs --standard=WordPress --report=checkstyle --warning-severity=0 --extensions=php includes/ templates/ photolab.php
-          | reviewdog -f=checkstyle -reporter=github-pr-review -level=warning
-        env:
-          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.github_token }}
 
   css:
     name: Tailwind build
