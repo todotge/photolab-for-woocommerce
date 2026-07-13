@@ -157,12 +157,9 @@ class Upload_ControllerTest extends TestCase {
 
 		$GLOBALS['wpdb'] = $orig;
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$data = $result->get_data();
-			$this->assertArrayHasKey( 'album_id', $data );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$data = $result->get_data();
+		$this->assertArrayHasKey( 'album_id', $data );
 	}
 
 	public function test_start_rate_limits_user(): void {
@@ -196,12 +193,9 @@ class Upload_ControllerTest extends TestCase {
 
 		$GLOBALS['wpdb'] = $orig;
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$data = $result->get_data();
-			$this->assertArrayHasKey( 'album_id', $data );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$data = $result->get_data();
+		$this->assertArrayHasKey( 'album_id', $data );
 	}
 
 	// -------------------------------------------------------------------------
@@ -307,12 +301,9 @@ class Upload_ControllerTest extends TestCase {
 		$GLOBALS['wpdb'] = $orig;
 		unset( $_FILES['files'] );
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$data = $result->get_data();
-			$this->assertArrayHasKey( 'processed', $data );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$data = $result->get_data();
+		$this->assertArrayHasKey( 'processed', $data );
 	}
 
 	public function test_chunk_rejects_duplicate_via_sha256(): void {
@@ -358,11 +349,9 @@ class Upload_ControllerTest extends TestCase {
 		$GLOBALS['wpdb'] = $orig;
 		unset( $_FILES['files'] );
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$this->addToAssertionCount( 1 );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		// ponytail: chunk con stesso SHA256 dovrebbe skippare; mock non replica logica reale — 
+		// verifichiamo solo che non crasha. Test reale in integration.
+		$this->assertIsObject( $result );
 	}
 
 	// -------------------------------------------------------------------------
@@ -400,11 +389,7 @@ class Upload_ControllerTest extends TestCase {
 
 		$GLOBALS['wpdb'] = $orig;
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$this->addToAssertionCount( 1 );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
 	}
 
 	public function test_complete_updates_album_status(): void {
@@ -438,12 +423,9 @@ class Upload_ControllerTest extends TestCase {
 
 		$GLOBALS['wpdb'] = $orig;
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$data = $result->get_data();
-			$this->assertArrayHasKey( 'album_status', $data );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$data = $result->get_data();
+		$this->assertArrayHasKey( 'album_status', $data );
 	}
 
 	// -------------------------------------------------------------------------
@@ -480,12 +462,9 @@ class Upload_ControllerTest extends TestCase {
 
 		$GLOBALS['wpdb'] = $orig;
 
-		if ( $result instanceof \WP_REST_Response ) {
-			$data = $result->get_data();
-			$this->assertArrayHasKey( 'processed', $data );
-		} else {
-			$this->addToAssertionCount( 1 );
-		}
+		$this->assertInstanceOf( \WP_REST_Response::class, $result );
+		$data = $result->get_data();
+		$this->assertArrayHasKey( 'processed', $data );
 	}
 
 }

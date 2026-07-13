@@ -67,17 +67,5 @@ class MainPluginTest extends TestCase {
 		$this->assertStringContainsString( 'Photolab requires WooCommerce', $output );
 	}
 
-	public function test_action_scheduler_retention_filter(): void {
-		$closure = static function () {
-			return 7 * DAY_IN_SECONDS;
-		};
-		$this->assertSame( 7 * DAY_IN_SECONDS, $closure() );
-	}
-
-	public function test_action_scheduler_timeout_filter(): void {
-		$closure = static function () {
-			return 120;
-		};
-		$this->assertSame( 120, $closure() );
-	}
+	// ponytail: test_action_scheduler_* tests deleted — testavano closure auto-referenziali, zero coverage reale
 }
