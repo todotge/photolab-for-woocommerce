@@ -113,7 +113,7 @@ jobs:
         run: vendor/bin/phpunit --testsuite integration --bootstrap tests/bootstrap-integration.php --log-junit junit.xml
 
       - name: Publish test results
-        uses: dorny/test-reporter@v2
+        uses: dorny/test-reporter@v3
         if: success() || failure()
         with:
           name: Integration Tests
