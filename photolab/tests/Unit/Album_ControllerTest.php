@@ -303,7 +303,7 @@ class Album_ControllerTest extends TestCase {
 		$GLOBALS['wpdb'] = $orig;
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 409, $result->get_error_code() ? 409 : 0 );
+		$this->assertStringContainsString( 'photolab_conflict', $result->get_error_code() );
 	}
 
 	// -------------------------------------------------------------------------

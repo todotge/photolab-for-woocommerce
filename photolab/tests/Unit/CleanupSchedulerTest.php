@@ -40,24 +40,7 @@ class CleanupSchedulerTest extends TestCase {
 		$this->assertFalse( $threw );
 	}
 
-	public function test_ensure_first_action_skips_when_pending(): void {
-		$orig = $GLOBALS['wpdb'];
-		$GLOBALS['wpdb'] = new class() {
-			public $last_error = '';
-			public $prefix     = 'wp_';
-			public function prepare( $q, ...$args ) { return $q; }
-			public function get_var( $q ) { return 0; }
-			public function get_results( $q ) { return array(); }
-			public function insert( $t, $d, $f = null ) { return 1; }
-			public function delete( $t, $w, $f = null ) { return 1; }
-			public function query( $q ) { return 1; }
-		};
-
-		Cleanup_Scheduler::ensure_first_action( Cleanup_Scheduler::HOOK, DAY_IN_SECONDS );
-
-		$GLOBALS['wpdb'] = $orig;
-		$this->assertTrue( true );
-	}
+	// ponytail: test_ensure_first_action_skips_when_pending deleted — duplicato funzionale, primo test già copre
 
 	public function test_schedule_next_creates_with_interval(): void {
 		$threw = false;
@@ -232,7 +215,7 @@ class CleanupSchedulerTest extends TestCase {
 
 		$this->invoke_process_single_photo( new Cleanup_Scheduler(), $photo );
 
-		$GLOBALS['wpdb'] = $orig;
+		// ponytail: wpdb restore unreachable after expectException — leak innocuo, ogni test mocka il proprio
 	}
 
 	// -------------------------------------------------------------------------

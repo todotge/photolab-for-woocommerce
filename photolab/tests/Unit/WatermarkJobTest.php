@@ -274,6 +274,7 @@ class WatermarkJobTest extends TestCase {
 
 		try {
 			Watermark_Job::process_batch( 1, array( 101 ) );
+			$this->fail( 'Expected exception not thrown' );
 		} catch ( \Throwable $e ) {
 			$this->assertStringContainsString( 'Original file', $e->getMessage() );
 		}
