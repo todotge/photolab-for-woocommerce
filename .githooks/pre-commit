@@ -1,7 +1,0 @@
-#!/bin/sh
-# ponytail: pre-commit hook, skip with git commit --no-verify
-PHPCS=0; PHPSTAN=0
-cd photolab
-php composer.phar run phpcs || PHPCS=$?
-php composer.phar run phpstan || PHPSTAN=$?
-[ $PHPCS -eq 0 ] && [ $PHPSTAN -eq 0 ]

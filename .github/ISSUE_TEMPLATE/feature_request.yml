@@ -32,6 +32,4 @@ body:
         - ci-cd
         - build
         - core
-        - multidomain
-        - pro
         - other

@@ -28,9 +28,6 @@ jobs:
     strategy:
       matrix:
         php: ['8.2']
-    defaults:
-      run:
-        working-directory: photolab
     permissions:
       contents: read
       pull-requests: write
@@ -81,14 +78,11 @@ jobs:
       github.event_name == 'pull_request'
       && github.event.pull_request.draft == false
       && !contains(github.event.pull_request.labels.*.name, 'ci:skip')
-    defaults:
-      run:
-        working-directory: photolab
     steps:
       - uses: actions/checkout@v7
 
       - name: Install composer dependencies
-        run: php composer.phar install --no-interaction
+        run: composer install --no-interaction
 
       - name: Ensure test DB exists
         run: mysql -u root -e "CREATE DATABASE IF NOT EXISTS wordpress_test"
@@ -117,7 +111,7 @@ jobs:
         if: success() || failure()
         with:
           name: Integration Tests
-          path: photolab/junit.xml
+          path: junit.xml
           reporter: java-junit
           fail-on-error: false
 
@@ -127,16 +121,13 @@ jobs:
     if: |
       github.event_name != 'pull_request'
       || !contains(github.event.pull_request.labels.*.name, 'ci:skip')
-    defaults:
-      run:
-        working-directory: photolab
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: photolab/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run build:css
       - name: Verify CSS output
