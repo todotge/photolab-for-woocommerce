@@ -17,26 +17,6 @@ if ( ! function_exists( __NAMESPACE__ . '\wp_using_ext_object_cache' ) ) {
 	}
 }
 
-if ( ! function_exists( __NAMESPACE__ . '\get_transient' ) ) {
-	function get_transient( string $key ) {
-		return $GLOBALS['_photolab_transients'][ $key ] ?? false;
-	}
-}
-
-if ( ! function_exists( __NAMESPACE__ . '\set_transient' ) ) {
-	function set_transient( string $key, mixed $value, int $ttl = 0 ): bool {
-		$GLOBALS['_photolab_transients'][ $key ] = $value;
-		return true;
-	}
-}
-
-if ( ! function_exists( __NAMESPACE__ . '\delete_transient' ) ) {
-	function delete_transient( string $key ): bool {
-		unset( $GLOBALS['_photolab_transients'][ $key ] );
-		return true;
-	}
-}
-
 if ( ! function_exists( __NAMESPACE__ . '\wc_get_logger' ) ) {
 	function wc_get_logger() {
 		if ( ! isset( $GLOBALS['_photolab_logger'] ) ) {
@@ -69,7 +49,6 @@ class LockTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		unset( $GLOBALS['_photolab_ext_cache'] );
-		$GLOBALS['_photolab_transients'] = array();
 	}
 
 	/**
