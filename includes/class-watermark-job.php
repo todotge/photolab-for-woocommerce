@@ -182,7 +182,7 @@ class Watermark_Job {
 		$photos_table   = $wpdb->prefix . 'Photolab_photos';
 		$last_exception = null;
 
-		// ponytail: register shutdown handler that CAS watermarking→failed on
+		// register shutdown handler that CAS watermarking→failed on
 		// fatal errors (E_ERROR from memory_limit). try/catch cannot catch PHP
 		// fatals; this is the only way to mark the current photo as failed and
 		// avoid permanent stuck state. Raw SQL because State_Machine may not
@@ -245,7 +245,7 @@ class Watermark_Job {
 
 			if ( ! $claimed ) {
 				Logger::debug(
-					sprintf( 'Watermark_Job::process_batch — photo=%d già preso (status=%s), skip.', $photo_id, $photo->photo_status ),
+					sprintf( 'Watermark_Job::process_batch — photo=%d already taken (status=%s), skip.', $photo_id, $photo->photo_status ),
 					$row_context
 				);
 				continue;
@@ -306,7 +306,7 @@ class Watermark_Job {
 				// Skipping the other 8-10 sizes saves ~50s per photo.
 				self::generate_thumbnail_meta( (int) $attachment_id, $wm_full_path );
 
-				// ponytail: clear Imagick global pixel cache without reloading the file.
+				// clear Imagick global pixel cache without reloading the file.
 				if ( class_exists( '\Imagick' ) && method_exists( '\Imagick', 'clearResources' ) ) {
 					try {
 						\Imagick::clearResources();
@@ -559,7 +559,7 @@ class Watermark_Job {
 		$body  = sprintf( "Album ID: %d\n", $album_id );
 		$body .= sprintf( "Tentativi: %d\n", $attempt );
 		$body .= sprintf( "Photo IDs (%d): %s\n", count( $photo_ids ), implode( ', ', $photo_ids ) );
-		$body .= "\nIl job di watermark è stato disattivato. Verifica i log con source 'photolab-watermark-job'.\n";
+		$body .= "\nThe watermark job has been disabled. Check logs with source 'photolab-watermark-job'.\n";
 
 		if ( '' !== $to ) {
 			wp_mail( $to, $subject, $body );

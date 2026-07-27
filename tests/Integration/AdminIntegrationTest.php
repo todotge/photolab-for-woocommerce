@@ -140,48 +140,39 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * When GD is the only engine, notice must warn about it.
+	 * When GD is the only engine, detect_image_engine stores 'gd'.
 	 */
-	public function test_notice_image_engine_shows_warning_when_gd(): void {
+	public function test_detect_image_engine_stores_gd(): void {
 		if ( \extension_loaded( 'imagick' ) ) {
-			$this->markTestSkipped( 'Imagick available — GD-only warning path is unreachable.' );
+			$this->markTestSkipped( 'Imagick available — GD-only path is unreachable.' );
 		}
-		global $pagenow;
-		$pagenow = 'plugins.php';
-		update_option( 'photolab_image_engine', 'gd' );
+		delete_option( 'photolab_image_engine' );
 
-		ob_start();
-		$this->admin->notice_image_engine();
-		$output = ob_get_clean();
+		$this->admin->detect_image_engine();
 
-		$this->assertStringContainsString(
-			'GD',
-			$output,
-			'GD-only warning notice should mention GD'
+		$this->assertSame(
+			'gd',
+			get_option( 'photolab_image_engine' ),
+			'Should store gd when Imagick is absent'
 		);
 	}
 
 	/**
-	 * When Imagick IS available, the notice must NOT show the GD warning.
+	 * When Imagick IS available, detect_image_engine stores 'imagick'.
 	 * Run only if imagick extension is loaded; otherwise skip.
 	 */
-	public function test_notice_image_engine_skips_when_imagick_available(): void {
+	public function test_detect_image_engine_stores_imagick(): void {
 		if ( ! \extension_loaded( 'imagick' ) ) {
-			$this->markTestSkipped( 'Imagick extension not loaded — skipping imagick notice test.' );
+			$this->markTestSkipped( 'Imagick extension not loaded — skipping.' );
 		}
+		delete_option( 'photolab_image_engine' );
 
-		global $pagenow;
-		$pagenow = 'plugins.php';
-		update_option( 'photolab_image_engine', 'imagick' );
+		$this->admin->detect_image_engine();
 
-		ob_start();
-		$this->admin->notice_image_engine();
-		$output = ob_get_clean();
-
-		$this->assertStringNotContainsString(
-			'GD',
-			$output,
-			'Notice should not mention GD when Imagick is available'
+		$this->assertSame(
+			'imagick',
+			get_option( 'photolab_image_engine' ),
+			'Should store imagick when it is available'
 		);
 	}
 

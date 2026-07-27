@@ -32,7 +32,7 @@ class Admin {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_notices', array( $this, 'notice_pretty_permalinks' ) );
-		add_action( 'admin_notices', array( $this, 'notice_image_engine' ) );
+		$this->detect_image_engine();
 	}
 
 	// -------------------------------------------------------------------------
@@ -215,17 +215,14 @@ class Admin {
 	}
 
 	/**
-	 * Show a warning when Imagick is unavailable and only GD is present.
+	 * Detect the active image engine and store it for Settings API.
+	 *
+	 * The GD-only warning is surfaced once via Admin_Notices (dismissible)
+	 * in photolab.php after activation — not repeated on every page load.
 	 *
 	 * @return void
 	 */
-	public function notice_image_engine(): void {
-		global $pagenow;
-
-		if ( 'admin.php' !== $pagenow && 'plugins.php' !== $pagenow ) {
-			return;
-		}
-
+	public function detect_image_engine(): void {
 		$imagick_available = wp_image_editor_supports(
 			array(
 				'methods'   => array( 'resize' ),
@@ -236,24 +233,13 @@ class Admin {
 			&& extension_loaded( 'imagick' );
 
 		$engine = $imagick_available ? 'imagick' : 'gd';
-
 		$stored = (string) get_option( 'photolab_image_engine', '' );
+
 		if ( $stored !== $engine ) {
 			update_option( 'photolab_image_engine', $engine, false );
 		}
 
-		Logger::info( "Admin::notice_image_engine() — image engine rilevato: $engine.", array( 'source' => 'photolab-admin' ) );
-
-		if ( $imagick_available ) {
-			return;
-		}
-
-		echo '<div class="notice notice-warning"><p>' .
-			esc_html__(
-				'Photolab: GD image engine in uso. Imagick è consigliato per performance ottimali con watermark su volumi elevati.',
-				'photolab'
-			) .
-			'</p></div>';
+		Logger::info( "Admin::detect_image_engine() — image engine: $engine.", array( 'source' => 'photolab-admin' ) );
 	}
 }
 

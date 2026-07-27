@@ -28,17 +28,15 @@ class AdminTest extends TestCase {
 		parent::tearDown();
 	}
 
-	public function test_notice_image_engine_shows_warning_when_gd(): void {
+	public function test_detect_image_engine_stores_gd(): void {
 		$GLOBALS['pagenow'] = 'admin.php';
 		$GLOBALS['_photolab_simulate_imagick'] = false;
+		delete_option( 'photolab_image_engine' );
 
 		$admin = new \Photolab\Admin();
-		ob_start();
-		$admin->notice_image_engine();
-		$output = ob_get_clean();
+		$admin->detect_image_engine();
 
-		$this->assertStringContainsString( 'notice-warning', $output );
-		$this->assertStringContainsString( 'GD', $output );
+		$this->assertSame( 'gd', get_option( 'photolab_image_engine' ) );
 	}
 }
 
@@ -64,15 +62,14 @@ class AdminTestImagickHides extends TestCase {
 		parent::tearDown();
 	}
 
-	public function test_notice_image_engine_hides_when_imagick(): void {
+	public function test_detect_image_engine_stores_imagick(): void {
 		$GLOBALS['pagenow'] = 'admin.php';
+		delete_option( 'photolab_image_engine' );
 
 		$admin = new \Photolab\Admin();
-		ob_start();
-		$admin->notice_image_engine();
-		$output = ob_get_clean();
+		$admin->detect_image_engine();
 
-		$this->assertSame( '', $output );
+		$this->assertSame( 'imagick', get_option( 'photolab_image_engine' ) );
 	}
 
 	public function test_notice_pretty_permalinks_shows_when_disabled(): void {

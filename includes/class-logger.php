@@ -309,9 +309,7 @@ class Logger {
 				continue;
 			}
 
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			if ( // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			unlink( $path ) ) {
+			if ( wp_delete_file( $path ) ) {
 				++$deleted;
 			} else {
 				self::log(
@@ -384,7 +382,7 @@ class Logger {
 			return $context;
 		}
 
-		// ponytail: single-pass preg_match replaces O(n*m) nested loop.
+		// single-pass preg_match replaces O(n*m) nested loop.
 		$pattern = '/' . implode( '|', array_map( static fn( $h ) => preg_quote( $h, '/' ), $hints ) ) . '/i';
 
 		foreach ( $context as $key => $value ) {

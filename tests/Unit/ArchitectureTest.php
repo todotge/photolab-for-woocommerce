@@ -30,7 +30,7 @@ class ArchitectureTest extends TestCase {
             'Download_Guard' => ['init', 'filter_download_path'],
             'Activator' => ['activate', 'deactivate', 'show_activation_errors'],
             'Admin' => ['init', 'register_menu', 'enqueue_assets', 'render_page',
-                        'notice_pretty_permalinks', 'notice_image_engine'],
+                        'notice_pretty_permalinks', 'detect_image_engine'],
             'Database' => ['install', 'get_version', 'update_version', 'maybe_update'],
             'Upload_Controller' => ['register_routes', 'admin_permissions_check',
                                     'start', 'chunk', 'status', 'complete'],

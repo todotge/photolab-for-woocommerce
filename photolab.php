@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Photolab
+ * Plugin Name:       Photolab for WooCommerce
  * Plugin URI:        https://todot.it
  * Description:       Gestione e vendita massiva di album fotografici su WooCommerce.
- * Version:           2.2.4
+ * Version:           0.0.5
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            Photolab Team
@@ -23,8 +23,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'PHOTOLAB_VERSION', '2.2.4' );
-define( 'PHOTOLAB_DB_VERSION', '1.4.0' );
+define( 'PHOTOLAB_VERSION', '0.0.5' );
+define( 'PHOTOLAB_DB_VERSION', '1.0.0' );
 define( 'PHOTOLAB_PLUGIN_FILE', __FILE__ );
 define( 'PHOTOLAB_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PHOTOLAB_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -236,7 +236,7 @@ function photolab_log_security_audit(): void {
 	}
 
 	// 4. WooCommerce HPOS compatibility — plugin uses wc_get_product(), no direct wp_posts access. OK.
-	Logger::info( 'Audit: compatibilità HPOS WooCommerce — OK (nessun accesso diretto a wp_posts per prodotti).', $context );
+	Logger::info( 'Audit: WooCommerce HPOS compatibility — OK (no direct wp_posts access for products).', $context );
 
 	// 5. PHP version.
 	if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {

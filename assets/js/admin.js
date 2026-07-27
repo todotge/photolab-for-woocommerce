@@ -365,7 +365,7 @@
 		if ( elSaveWatermarkBtn ) elSaveWatermarkBtn.hidden = false;
 
 		if ( active && elWatermarkPreview ) {
-			elWatermarkPreview.src = state.watermark.url;
+			elWatermarkPreview.src = state.watermark.url + '?t=' + Date.now();
 		}
 	}
 
@@ -698,4 +698,13 @@
 		if ( state.upload.watermarkInterval ) clearInterval( state.upload.watermarkInterval );
 	} );
 
+	// ── Move admin notices into #photolab-notices ───────────────────────────
+
+	var noticesContainer = document.getElementById( 'photolab-notices' );
+	if ( noticesContainer ) {
+		var notices = document.querySelectorAll( '.notice' );
+		for ( var i = 0; i < notices.length; i++ ) {
+			noticesContainer.appendChild( notices[ i ] );
+		}
+	}
 }() );

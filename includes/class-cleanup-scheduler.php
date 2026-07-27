@@ -564,13 +564,14 @@ class Cleanup_Scheduler {
 			foreach ( $files as $file ) {
 				$file_path = $file->getRealPath();
 				if ( $file->isDir() ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 					rmdir( $file_path );
 				} else {
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-					unlink( $file_path );
+					wp_delete_file( $file_path );
 				}
 			}
 
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 			if ( ! rmdir( $dir ) ) {
 				Logger::warning(
 					sprintf( 'Cleanup_Scheduler — impossibile rimuovere dir: %s', $dir ),
@@ -645,8 +646,7 @@ class Cleanup_Scheduler {
 			return;
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-		if ( ! unlink( $abs_path ) ) {
+		if ( ! wp_delete_file( $abs_path ) ) {
 			$msg = sprintf( 'Impossibile eliminare file watermark: %s', $abs_path );
 			throw new \RuntimeException( $msg ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
@@ -724,7 +724,7 @@ class Cleanup_Scheduler {
 			'logs_deleted'      => 0,
 		);
 
-		// ponytail: foreach instead of 2 identical try/catch blocks.
+		// foreach instead of 2 identical try/catch blocks.
 		foreach ( array(
 			array( 'find_stuck_watermark_jobs', 'stuck_jobs', '§6.1.1' ),
 			array( 'cleanup_idempotency_transients', 'transients_purged', '§6.1.4' ),
@@ -977,7 +977,7 @@ class Cleanup_Scheduler {
 			if ( $this->is_album_job_pending( (int) $album_id ) ) {
 				Logger::debug(
 					sprintf(
-						'recover_stuck_watermarking_photos — album=%d job già pendente, no re-enqueue.',
+						'recover_stuck_watermarking_photos — album=%d job already pending, no re-enqueue.',
 						$album_id
 					),
 					$context
@@ -1467,7 +1467,7 @@ class Cleanup_Scheduler {
 			return;
 		}
 
-		// ponytail: batches of 2 to stay within AS 300s HTTP timeout.
+		// batches of 2 to stay within AS 300s HTTP timeout.
 		$batch_size = (int) apply_filters( 'photolab_watermark_batch_size', 2 );
 		foreach ( array_chunk( $photo_ids, $batch_size ) as $chunk ) {
 			$action_id = as_schedule_single_action(
@@ -1672,9 +1672,7 @@ class Cleanup_Scheduler {
 					if ( false !== $real_snap && false !== $real_assets
 						&& str_starts_with( $real_snap, $real_assets )
 					) {
-						// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-						// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-						unlink( $snapshot );
+						wp_delete_file( $snapshot );
 					}
 				}
 				delete_option( "photolab_album_{$album_id}_price" );
