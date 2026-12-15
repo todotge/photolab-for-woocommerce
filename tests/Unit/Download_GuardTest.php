@@ -121,12 +121,21 @@ class Download_GuardTest extends TestCase {
 	 * Non-Photolab file paths pass through unchanged.
 	 */
 	public function test_filter_download_path_returns_original_when_not_photolab(): void {
+		$orig = $GLOBALS['wpdb'];
+		$GLOBALS['wpdb'] = new class() {
+			public string $last_error = '';
+			public string $prefix     = 'wp_';
+			public function prepare( string $q, mixed ...$a ): string { return $q; }
+			public function get_var( string $q ) { return null; }
+		};
+
 		$result = Download_Guard::filter_download_path(
 			'/uploads/other/file.pdf',
 			$this->make_product( 1 ),
 			'dl_token'
 		);
 		$this->assertSame( '/uploads/other/file.pdf', $result );
+		$GLOBALS['wpdb'] = $orig;
 	}
 
 	/**
