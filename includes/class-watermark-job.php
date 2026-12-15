@@ -582,13 +582,14 @@ class Watermark_Job {
 			return '';
 		}
 
-		$upload  = wp_upload_dir();
-		$baseurl = (string) ( $upload['baseurl'] ?? '' );
-		$basedir = (string) ( $upload['basedir'] ?? '' );
+		$upload = wp_upload_dir();
 
-		if ( '' === $baseurl || '' === $basedir ) {
+		if ( ! empty( $upload['error'] ) ) {
 			return '';
 		}
+
+		$baseurl = $upload['baseurl'];
+		$basedir = $upload['basedir'];
 
 		if ( ! str_starts_with( $url, $baseurl ) ) {
 			return '';

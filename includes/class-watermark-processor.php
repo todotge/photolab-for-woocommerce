@@ -228,13 +228,23 @@ class Watermark_Processor {
 					default                 => 75,
 				};
 
-				$result = match ( $mime ) {
-					'image/jpeg' => imagejpeg( $base, $dest_path, $quality ),
-					'image/png'  => imagepng( $base, $dest_path ),
-					'image/webp' => imagewebp( $base, $dest_path, $quality ),
-					'image/gif'  => imagegif( $base, $dest_path ),
-					default      => false,
-				};
+				switch ( $mime ) {
+					case 'image/jpeg':
+						$result = imagejpeg( $base, $dest_path, $quality );
+						break;
+					case 'image/png':
+						$result = imagepng( $base, $dest_path );
+						break;
+					case 'image/webp':
+						$result = imagewebp( $base, $dest_path, $quality );
+						break;
+					case 'image/gif':
+						$result = imagegif( $base, $dest_path );
+						break;
+					default:
+						$result = false;
+						break;
+				}
 
 				imagedestroy( $base );
 

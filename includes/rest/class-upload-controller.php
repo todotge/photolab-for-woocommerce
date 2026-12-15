@@ -350,7 +350,7 @@ class Upload_Controller extends \WP_REST_Controller {
 		// 6. Create or retrieve the WC product_cat term.
 		$term_exists = term_exists( $album_name, 'product_cat' );
 		if ( $term_exists ) {
-			$term_id = (int) ( is_array( $term_exists ) ? $term_exists['term_id'] : $term_exists );
+			$term_id = (int) $term_exists['term_id'];
 		} else {
 			$term_result = wp_insert_term( $album_name, 'product_cat' );
 

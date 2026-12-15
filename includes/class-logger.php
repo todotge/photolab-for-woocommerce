@@ -408,12 +408,11 @@ class Logger {
 		}
 
 		$upload = wp_upload_dir();
-		$base   = (string) ( $upload['basedir'] ?? '' );
 
-		if ( '' === $base ) {
+		if ( ! empty( $upload['error'] ) ) {
 			return '';
 		}
 
-		return trailingslashit( $base ) . 'wc-logs/';
+		return trailingslashit( $upload['basedir'] ) . 'wc-logs/';
 	}
 }
